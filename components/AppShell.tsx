@@ -12,6 +12,7 @@ interface AppShellProps {
 const NAV_ITEMS = [
   { href: "/", label: "Overview" },
   { href: "/lists", label: "Lists" },
+  { href: "/pick", label: "Pick" },
 ] as const;
 
 export function AppShell({ children }: AppShellProps) {

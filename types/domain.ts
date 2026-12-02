@@ -35,7 +35,9 @@ export interface PickRecord {
   poolId: string;
   modeId: ModeId;
   selectedItemIds: string[];
+  selectedItemLabels?: string[];
   pickedByUserId: string;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -43,7 +45,23 @@ export interface CreatePickRecordInput {
   poolId: string;
   modeId: ModeId;
   selectedItemIds: string[];
+  selectedItemLabels?: string[];
   pickedByUserId: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ModeOptions {
+  drawCount?: number;
+  allowDuplicates?: boolean;
+}
+
+export interface ModePickResult {
+  modeId: ModeId;
+  poolId: string;
+  selectedItems: PoolItem[];
+  totalWeight: number;
+  probabilitiesByItemId: Record<string, number>;
+  executedAt: string;
 }
 
 export interface ModeDefinition {
@@ -51,4 +69,7 @@ export interface ModeDefinition {
   name: string;
   description: string;
   enabled: boolean;
+  supportsWeights: boolean;
+  minItems: number;
+  run: (pool: Pool, options?: ModeOptions) => ModePickResult;
 }

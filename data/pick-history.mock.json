@@ -2,8 +2,9 @@
   {
     "id": "pick_001",
     "poolId": "pool_001",
-    "modeId": "default",
+    "modeId": "weighted-draw",
     "selectedItemIds": ["item_001"],
+    "selectedItemLabels": ["Option A"],
     "pickedByUserId": "stub-user-001",
     "createdAt": "2026-01-01T00:05:00.000Z"
   }

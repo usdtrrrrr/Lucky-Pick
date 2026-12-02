@@ -1,15 +1,37 @@
-import type { ModeDefinition, ModeId } from "@/types";
+"use client";
 
-const modeRegistry = new Map<ModeId, ModeDefinition>();
+import { createElement } from "react";
+import { PickWorkspace as BasePickWorkspace } from "./PickWorkspace";
+import { listEnabledModes, registerMode } from "./registry";
+import { spinWheelMode } from "./spin-wheel";
+import { weightedDrawMode } from "./weighted-draw";
 
-export function registerMode(definition: ModeDefinition): void {
-  modeRegistry.set(definition.id, definition);
+registerMode(weightedDrawMode);
+registerMode(spinWheelMode);
+
+export function PickWorkspace() {
+  return createElement(BasePickWorkspace, { modes: listEnabledModes() });
 }
 
-export function getMode(id: ModeId): ModeDefinition | undefined {
-  return modeRegistry.get(id);
-}
-
-export function listModes(): ModeDefinition[] {
-  return Array.from(modeRegistry.values());
-}
+export type { ModeModule, ModeRendererProps } from "./mode-module.interface";
+export { PickHistoryPanel } from "./PickHistoryPanel";
+export {
+  getMode,
+  listEnabledModes,
+  listModes,
+  registerMode,
+} from "./registry";
+export {
+  buildWheelSlices,
+  createSpinPlan,
+  resolveSliceAtRotation,
+  runSpinWheel,
+  SPIN_WHEEL_MODE_ID,
+  spinWheelMode,
+} from "./spin-wheel";
+export type { SpinPlan, WheelSlice } from "./spin-wheel";
+export {
+  runWeightedDraw,
+  WEIGHTED_DRAW_MODE_ID,
+  weightedDrawMode,
+} from "./weighted-draw";

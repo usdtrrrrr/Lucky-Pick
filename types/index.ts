@@ -13,6 +13,8 @@ export type {
   CreatePoolInput,
   ModeDefinition,
   ModeId,
+  ModeOptions,
+  ModePickResult,
   PickRecord,
   Pool,
   PoolItem,

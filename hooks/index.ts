@@ -1,6 +1,9 @@
 export { useAuth } from "./useAuth";
 export type { UseAuthResult } from "./useAuth";
 
+export { usePickHistory } from "./usePickHistory";
+export type { UsePickHistoryResult } from "./usePickHistory";
+
 export { usePools } from "./usePools";
 export type {
   PoolItemDraft,
