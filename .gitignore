@@ -5,6 +5,7 @@ build/
 dist/
 coverage/
 next-env.d.ts
+tsconfig.tsbuildinfo
 .DS_Store
 *.log
 .env*
