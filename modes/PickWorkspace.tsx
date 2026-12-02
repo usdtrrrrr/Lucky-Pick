@@ -3,64 +3,35 @@
 import { AlertCircle, ArrowRight } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { usePickHistory, usePools } from "@/hooks";
-import type { ModeId } from "@/types";
 import type { ModeModule } from "./mode-module.interface";
 import { PickHistoryPanel } from "./PickHistoryPanel";
-import { listEnabledModes } from "./registry";
+import { PickWorkspaceSidebar } from "./PickWorkspaceSidebar";
+import { usePickWorkspaceState } from "./usePickWorkspaceState";
 
 interface PickWorkspaceProps {
   modes?: ModeModule[];
 }
 
 export function PickWorkspace({ modes }: PickWorkspaceProps) {
-  const { pools, isLoading: poolsLoading, error: poolsError } = usePools();
-  const enabledModes = useMemo(
-    () => (modes && modes.length > 0 ? modes : listEnabledModes()),
-    [modes]
-  );
-
-  const [selectedPoolId, setSelectedPoolId] = useState<string | null>(null);
-  const [selectedModeId, setSelectedModeId] = useState<ModeId>(
-    enabledModes[0]?.id ?? "weighted-draw"
-  );
-
-  const activePool = useMemo(() => {
-    if (pools.length === 0) {
-      return null;
-    }
-    if (selectedPoolId) {
-      const match = pools.find((pool) => pool.id === selectedPoolId);
-      if (match) {
-        return match;
-      }
-    }
-    return pools[0];
-  }, [pools, selectedPoolId]);
-
-  const activeMode = useMemo(() => {
-    return (
-      enabledModes.find((mode) => mode.id === selectedModeId) ??
-      enabledModes[0] ??
-      null
-    );
-  }, [enabledModes, selectedModeId]);
-
   const {
+    pools,
+    poolsLoading,
+    enabledModes,
+    activePool,
+    activeMode,
     records,
-    isLoading: historyLoading,
+    historyLoading,
     isRecording,
-    error: historyError,
+    combinedError,
+    minItemsRequired,
+    hasEnoughItems,
+    selectPool,
+    selectMode,
     recordPick,
     clearHistory,
-  } = usePickHistory(activePool?.id ?? null);
+  } = usePickWorkspaceState(modes);
 
-  const combinedError = poolsError ?? historyError;
   const ActiveModeComponent = activeMode?.Component ?? null;
-  const minItemsRequired = activeMode?.minItems ?? 1;
-  const hasEnoughItems =
-    activePool !== null && activePool.items.length >= minItemsRequired;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -112,97 +83,14 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
           </div>
         ) : (
           <div className="grid min-h-[520px] overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[280px_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-900">
-            <aside className="flex flex-col border-b border-zinc-200 bg-zinc-50/70 lg:border-b-0 lg:border-r dark:border-zinc-800 dark:bg-zinc-900/40">
-              <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3.5 dark:border-zinc-800">
-                <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                  Saved lists
-                </h2>
-                <Link
-                  href="/lists"
-                  className="text-xs font-medium text-emerald-700 hover:underline whitespace-nowrap dark:text-emerald-400"
-                >
-                  Manage
-                </Link>
-              </div>
-
-              <div className="border-b border-zinc-200 p-2 dark:border-zinc-800">
-                {pools.length === 0 ? (
-                  <div className="px-3 py-5 text-xs text-zinc-500 dark:text-zinc-400">
-                    No saved lists yet.
-                  </div>
-                ) : (
-                  <ul className="space-y-1" role="list">
-                    {pools.map((pool) => {
-                      const isSelected = pool.id === activePool?.id;
-                      return (
-                        <li key={pool.id}>
-                          <button
-                            type="button"
-                            aria-current={isSelected ? "true" : undefined}
-                            onClick={() => setSelectedPoolId(pool.id)}
-                            className={`flex w-full items-baseline justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors duration-150 ${
-                              isSelected
-                                ? "bg-emerald-50 text-zinc-950 dark:bg-emerald-950/45 dark:text-zinc-50"
-                                : "text-zinc-700 hover:bg-zinc-200/60 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-50"
-                            }`}
-                          >
-                            <span className="truncate text-sm font-medium">
-                              {pool.name}
-                            </span>
-                            <span className="font-mono text-xs tabular-nums text-zinc-500 shrink-0 dark:text-zinc-400">
-                              {pool.items.length}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-
-              <div className="space-y-2.5 p-4">
-                <h2 className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                  Pick mode
-                </h2>
-                <ul className="space-y-2" role="list">
-                  {enabledModes.map((mode) => {
-                    const isSelected = mode.id === activeMode?.id;
-                    const needsMoreItems =
-                      activePool !== null &&
-                      activePool.items.length < mode.minItems;
-
-                    return (
-                      <li key={mode.id}>
-                        <button
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedModeId(mode.id)}
-                          className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors duration-150 ${
-                            isSelected
-                              ? "border-emerald-600 bg-white text-zinc-950 dark:border-emerald-400 dark:bg-zinc-950 dark:text-zinc-50"
-                              : "border-zinc-200 bg-white/60 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:border-zinc-700"
-                          }`}
-                        >
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-xs font-semibold">
-                              {mode.name}
-                            </span>
-                            {needsMoreItems ? (
-                              <span className="font-mono text-[11px] tabular-nums text-amber-700 shrink-0 dark:text-amber-400">
-                                Min {mode.minItems}
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="mt-0.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {mode.description}
-                          </p>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </aside>
+            <PickWorkspaceSidebar
+              pools={pools}
+              activePool={activePool}
+              enabledModes={enabledModes}
+              activeMode={activeMode}
+              onSelectPool={selectPool}
+              onSelectMode={selectMode}
+            />
 
             <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900">
               {!activePool ? (

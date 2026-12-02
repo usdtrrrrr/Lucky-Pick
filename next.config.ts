@@ -1,26 +1,10 @@
 import type { NextConfig } from "next";
 
-function getAppHostOrigin(): string[] {
-  const appUrl = process.env.APP_URL;
-  if (!appUrl) {
-    return [];
-  }
-  try {
-    return [new URL(appUrl).hostname];
-  } catch {
-    return [];
-  }
-}
-
 const nextConfig: NextConfig = {
+  // Enforces React Strict Mode checks in development regardless of framework defaults.
   reactStrictMode: true,
-  allowedDevOrigins: [
-    "**.run.app",
-    "*.run.app",
-    "localhost",
-    "127.0.0.1",
-    ...getAppHostOrigin(),
-  ],
+  // Permits Next.js dev asset requests proxied from Cloud Run preview origins (*.run.app).
+  allowedDevOrigins: ["**.run.app"],
 };
 
 export default nextConfig;
