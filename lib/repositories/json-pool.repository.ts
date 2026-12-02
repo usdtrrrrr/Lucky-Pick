@@ -1,5 +1,5 @@
 import seedPools from "@/data/pools.mock.json";
-import type { CreatePoolInput, Pool, UpdatePoolInput } from "@/types";
+import type { CreatePoolInput, Pool, PoolItem, UpdatePoolInput } from "@/types";
 import {
   cloneData,
   createEntityId,
@@ -9,9 +9,53 @@ import {
 } from "./json-store";
 import type { PoolRepository } from "./repository.interface";
 
-const POOLS_STORAGE_KEY = "lucky-pick:pools:v1";
+export const POOLS_STORAGE_KEY = "lucky-pick:pools:v1";
+
+function isValidPoolItem(value: unknown): value is PoolItem {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  const hasValidWeight =
+    candidate.weight === undefined ||
+    (typeof candidate.weight === "number" &&
+      Number.isFinite(candidate.weight) &&
+      candidate.weight > 0);
+
+  return (
+    typeof candidate.id === "string" &&
+    candidate.id.length > 0 &&
+    typeof candidate.label === "string" &&
+    hasValidWeight
+  );
+}
+
+function isValidPool(value: unknown): value is Pool {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  const hasValidDescription =
+    candidate.description === undefined ||
+    typeof candidate.description === "string";
+
+  return (
+    typeof candidate.id === "string" &&
+    candidate.id.length > 0 &&
+    typeof candidate.ownerId === "string" &&
+    typeof candidate.name === "string" &&
+    hasValidDescription &&
+    Array.isArray(candidate.items) &&
+    candidate.items.every(isValidPoolItem) &&
+    typeof candidate.createdAt === "string" &&
+    typeof candidate.updatedAt === "string"
+  );
+}
 
 export class JsonPoolRepository implements PoolRepository {
+  private readonly seedData: Pool[];
   private records: Pool[];
   private hydratedFromStorage = false;
   private readonly storageKey: string;
@@ -20,8 +64,10 @@ export class JsonPoolRepository implements PoolRepository {
     initialData: Pool[] = seedPools as Pool[],
     storageKey: string = POOLS_STORAGE_KEY
   ) {
+    this.seedData = cloneData(initialData);
     this.records = cloneData(initialData);
     this.storageKey = storageKey;
+    this.ensureHydrated();
   }
 
   private ensureHydrated(): void {
@@ -30,11 +76,12 @@ export class JsonPoolRepository implements PoolRepository {
     }
 
     this.hydratedFromStorage = true;
-    const stored = readLocalStorage<Pool[]>(this.storageKey);
+    const stored = readLocalStorage<unknown>(this.storageKey);
 
-    if (Array.isArray(stored)) {
+    if (Array.isArray(stored) && stored.every(isValidPool)) {
       this.records = cloneData(stored);
     } else {
+      this.records = cloneData(this.seedData);
       writeLocalStorage(this.storageKey, this.records);
     }
   }

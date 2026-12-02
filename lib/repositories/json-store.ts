@@ -7,21 +7,36 @@ export function createEntityId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${randomSuffix}`;
 }
 
+function getBrowserStorage(): Storage | null {
+  try {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.localStorage !== "undefined" &&
+      typeof window.localStorage.getItem === "function" &&
+      typeof window.localStorage.setItem === "function"
+    ) {
+      return window.localStorage;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
 export function isBrowserStorageAvailable(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.localStorage !== "undefined"
-  );
+  return getBrowserStorage() !== null;
 }
 
 export function readLocalStorage<T>(key: string): T | null {
-  if (!isBrowserStorageAvailable()) {
+  const storage = getBrowserStorage();
+  if (!storage) {
     return null;
   }
 
   try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === null) {
+    const raw = storage.getItem(key);
+    if (raw === null || raw.trim() === "") {
       return null;
     }
     return JSON.parse(raw) as T;
@@ -30,14 +45,17 @@ export function readLocalStorage<T>(key: string): T | null {
   }
 }
 
-export function writeLocalStorage<T>(key: string, value: T): void {
-  if (!isBrowserStorageAvailable()) {
-    return;
+export function writeLocalStorage<T>(key: string, value: T): boolean {
+  const storage = getBrowserStorage();
+  if (!storage) {
+    return false;
   }
 
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    storage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // Ignore storage quota or privacy-mode errors in mock adapter.
+    return false;
   }
 }
