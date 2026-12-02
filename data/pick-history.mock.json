@@ -1,0 +1,10 @@
+[
+  {
+    "id": "pick_001",
+    "poolId": "pool_001",
+    "modeId": "default",
+    "selectedItemIds": ["item_001"],
+    "pickedByUserId": "stub-user-001",
+    "createdAt": "2026-01-01T00:05:00.000Z"
+  }
+]

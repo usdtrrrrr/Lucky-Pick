@@ -1,0 +1,67 @@
+import seedPools from "@/data/pools.mock.json";
+import type { CreatePoolInput, Pool, UpdatePoolInput } from "@/types";
+import { cloneData, createEntityId } from "./json-store";
+import type { PoolRepository } from "./repository.interface";
+
+export class JsonPoolRepository implements PoolRepository {
+  private records: Pool[];
+
+  constructor(initialData: Pool[] = seedPools as Pool[]) {
+    this.records = cloneData(initialData);
+  }
+
+  async findAll(): Promise<Pool[]> {
+    return cloneData(this.records);
+  }
+
+  async findById(id: string): Promise<Pool | null> {
+    const match = this.records.find((record) => record.id === id);
+    return match ? cloneData(match) : null;
+  }
+
+  async findByOwner(ownerId: string): Promise<Pool[]> {
+    const matches = this.records.filter((record) => record.ownerId === ownerId);
+    return cloneData(matches);
+  }
+
+  async create(input: CreatePoolInput): Promise<Pool> {
+    const now = new Date().toISOString();
+    const pool: Pool = {
+      id: createEntityId("pool"),
+      ownerId: input.ownerId,
+      name: input.name,
+      description: input.description,
+      items: cloneData(input.items),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.records.push(pool);
+    return cloneData(pool);
+  }
+
+  async update(id: string, input: UpdatePoolInput): Promise<Pool | null> {
+    const index = this.records.findIndex((record) => record.id === id);
+    if (index === -1) {
+      return null;
+    }
+
+    const existing = this.records[index];
+    const updated: Pool = {
+      ...existing,
+      name: input.name ?? existing.name,
+      description: input.description ?? existing.description,
+      items: input.items ? cloneData(input.items) : existing.items,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.records[index] = updated;
+    return cloneData(updated);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const initialLength = this.records.length;
+    this.records = this.records.filter((record) => record.id !== id);
+    return this.records.length < initialLength;
+  }
+}

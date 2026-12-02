@@ -1,0 +1,15 @@
+[
+  {
+    "id": "pool_001",
+    "ownerId": "stub-user-001",
+    "name": "Sample Pool",
+    "description": "Minimal seed pool for JSON mock repository verification.",
+    "items": [
+      { "id": "item_001", "label": "Option A", "weight": 1 },
+      { "id": "item_002", "label": "Option B", "weight": 1 },
+      { "id": "item_003", "label": "Option C", "weight": 1 }
+    ],
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+  }
+]

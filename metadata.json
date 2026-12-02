@@ -1,0 +1,6 @@
+{
+  "name": "lucky-pick",
+  "description": "Lucky Pick — Next.js App Router application scaffold with a swappable repository pattern and stubbed authentication.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

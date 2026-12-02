@@ -1,0 +1,54 @@
+export type ModeId = string;
+
+export interface PoolItem {
+  id: string;
+  label: string;
+  weight?: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface Pool {
+  id: string;
+  ownerId: string;
+  name: string;
+  description?: string;
+  items: PoolItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePoolInput {
+  ownerId: string;
+  name: string;
+  description?: string;
+  items: PoolItem[];
+}
+
+export interface UpdatePoolInput {
+  name?: string;
+  description?: string;
+  items?: PoolItem[];
+}
+
+export interface PickRecord {
+  id: string;
+  poolId: string;
+  modeId: ModeId;
+  selectedItemIds: string[];
+  pickedByUserId: string;
+  createdAt: string;
+}
+
+export interface CreatePickRecordInput {
+  poolId: string;
+  modeId: ModeId;
+  selectedItemIds: string[];
+  pickedByUserId: string;
+}
+
+export interface ModeDefinition {
+  id: ModeId;
+  name: string;
+  description: string;
+  enabled: boolean;
+}
