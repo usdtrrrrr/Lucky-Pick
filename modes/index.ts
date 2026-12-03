@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement } from "react";
+import { flipCardMode } from "./flip-card";
 import { PickWorkspace as BasePickWorkspace } from "./PickWorkspace";
 import { listEnabledModes, registerMode } from "./registry";
 import { spinWheelMode } from "./spin-wheel";
@@ -8,6 +9,7 @@ import { weightedDrawMode } from "./weighted-draw";
 
 registerMode(weightedDrawMode);
 registerMode(spinWheelMode);
+registerMode(flipCardMode);
 
 export function PickWorkspace() {
   return createElement(BasePickWorkspace, { modes: listEnabledModes() });
@@ -21,6 +23,16 @@ export {
   listModes,
   registerMode,
 } from "./registry";
+export {
+  computeFlipCardProbabilities,
+  createShuffledCardDeck,
+  FLIP_CARD_MODE_ID,
+  flipCardMode,
+  getFlipCardWeight,
+  pickWeightedCardItem,
+  runFlipCard,
+} from "./flip-card";
+export type { FlipCardSlot } from "./flip-card";
 export {
   buildWheelSlices,
   createSpinPlan,
