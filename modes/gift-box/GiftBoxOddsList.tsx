@@ -1,4 +1,4 @@
-// modes/gift-box/GiftBoxOddsList.tsx — Collapsible gift box prize pool and rarity tiers list
+// modes/gift-box/GiftBoxOddsList.tsx — Collapsible multi-column gift box prize pool and rarity tiers list
 "use client";
 
 import { CollapsibleOddsSection } from "@/components";
@@ -40,18 +40,9 @@ export function GiftBoxOddsList({
         itemCount={items.length}
         densityTier={densityTier}
       >
-        <div className="mb-1.5 flex items-center justify-between px-2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-          <span>Prize</span>
-          <div className="flex items-center gap-5">
-            <span className="w-20 text-right">Tier</span>
-            <span className="w-14 text-right">Weight</span>
-            <span className="w-14 text-right">Share</span>
-          </div>
-        </div>
-
         <ul
           role="list"
-          className="divide-y divide-zinc-200 dark:divide-zinc-800"
+          className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3"
         >
           {items.map((item) => {
             const isPicked = isOpened && winningItemId === item.id;
@@ -61,23 +52,21 @@ export function GiftBoxOddsList({
             return (
               <li
                 key={item.id}
-                className={`flex items-center justify-between gap-4 rounded px-2 py-1.5 text-sm transition-colors duration-150 ${
+                className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-xs transition-colors duration-150 ${
                   isPicked
                     ? "bg-emerald-50/90 text-zinc-950 dark:bg-emerald-950/40 dark:text-zinc-50"
                     : "text-zinc-800 dark:text-zinc-200"
                 }`}
               >
                 <span className="truncate font-medium">{item.label}</span>
-                <div className="flex items-center gap-5 shrink-0 text-xs">
-                  <span
-                    className={`w-20 text-right font-medium ${TIER_TEXT_CLASSES[tier]}`}
-                  >
+                <div className="flex shrink-0 items-center gap-2 text-[11px]">
+                  <span className={`font-medium ${TIER_TEXT_CLASSES[tier]}`}>
                     {tier}
                   </span>
-                  <span className="w-14 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-300">
+                  <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                     {formatWeight(getGiftBoxWeight(item))}
                   </span>
-                  <span className="w-14 text-right font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span className="w-10 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-300">
                     {odds.toFixed(1)}%
                   </span>
                 </div>

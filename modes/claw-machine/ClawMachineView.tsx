@@ -1,9 +1,10 @@
+// modes/claw-machine/ClawMachineView.tsx — Stage-fitted Claw Machine view for all pool items
 "use client";
 
 import { Hand, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useMemo } from "react";
-import { useCelebration } from "@/hooks";
+import { useCallback } from "react";
+import { useCelebration, useElementSize } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -20,6 +21,9 @@ export function ClawMachineView({
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
+  const defaultH = densityTier !== "comfortable" ? 350 : 290;
+  const { ref: cabinetRef, width: cabinetWidth, height: cabinetHeight } =
+    useElementSize<HTMLDivElement>(640, defaultH);
 
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
@@ -36,7 +40,6 @@ export function ClawMachineView({
     cableDropPx,
     prongsOpen,
     grabbedItemId,
-    wasSampled,
     totalWeight,
     probabilitiesByItemId,
     lastResult,
@@ -47,42 +50,32 @@ export function ClawMachineView({
     isRecording,
     densityTier,
     autoRunToken,
+    cabinetWidth,
+    cabinetHeight,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
 
-  const activeCapsuleIds = useMemo(
-    () => new Set(capsules.map((c) => c.item.id)),
-    [capsules]
-  );
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const isBusy = phase !== "ready" && phase !== "won";
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 sm:px-5 dark:border-zinc-800">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="truncate text-sm font-semibold tracking-tight text-zinc-950 sm:text-base dark:text-zinc-50">
             {pool.name}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Claw Machine</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              {capsules.length} capsules
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              Total weight {formatWeight(totalWeight)}
-            </span>
-          </div>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+            Claw Machine · {capsules.length} capsules · Wt {formatWeight(totalWeight)}
+          </span>
         </div>
 
         <button
           type="button"
           onClick={startGrab}
           disabled={pool.items.length < 2 || isBusy || isRecording}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           {lastResult ? (
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -101,8 +94,9 @@ export function ClawMachineView({
         </button>
       </div>
 
-      <div className="flex flex-col gap-5 border-b border-zinc-200 bg-zinc-50/70 px-5 py-7 dark:border-zinc-800 dark:bg-zinc-950/40">
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden border-b border-zinc-200 bg-zinc-50/70 px-4 py-3 sm:px-5 sm:py-4 dark:border-zinc-800 dark:bg-zinc-950/40">
         <ClawCabinetStage
+          cabinetRef={cabinetRef}
           capsules={capsules}
           phase={phase}
           clawXPercent={clawXPercent}
@@ -110,10 +104,11 @@ export function ClawMachineView({
           prongsOpen={prongsOpen}
           grabbedItemId={grabbedItemId}
           winningItemId={winningItem?.id ?? null}
+          densityTier={densityTier}
           prefersReducedMotion={prefersReducedMotion}
         />
 
-        <div className="min-h-[60px] text-center">
+        <div className="min-h-[46px] shrink-0 text-center">
           <AnimatePresence mode="wait">
             {isBusy ? (
               <motion.div
@@ -122,7 +117,7 @@ export function ClawMachineView({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.14 }}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   {phase === "slipped"
@@ -131,7 +126,7 @@ export function ClawMachineView({
                       ? "Carrying prize to chute"
                       : "Positioning claw"}
                 </p>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Weighted crypto draw locks the prize capsule
                 </p>
               </motion.div>
@@ -142,21 +137,17 @@ export function ClawMachineView({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   Delivered to prize chute
                 </p>
-                <p className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                <p className="truncate text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50">
                   {winningItem.label}
                 </p>
                 <p className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                   Weight {formatWeight(getClawItemWeight(winningItem))} ·{" "}
-                  {(
-                    (lastResult.probabilitiesByItemId[winningItem.id] ?? 0) *
-                    100
-                  ).toFixed(1)}
-                  % odds
+                  {((lastResult.probabilitiesByItemId[winningItem.id] ?? 0) * 100).toFixed(1)}% odds
                 </p>
               </motion.div>
             ) : (
@@ -166,14 +157,13 @@ export function ClawMachineView({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.14 }}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   Cabinet ready
                 </p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Press Drop claw to sweep, grab a capsule, and drop it in the
-                  chute.
+                  Press Drop claw to sweep, grab a capsule, and drop it in the chute.
                 </p>
               </motion.div>
             )}
@@ -183,11 +173,9 @@ export function ClawMachineView({
 
       <ClawOddsList
         items={pool.items}
-        activeCapsuleIds={activeCapsuleIds}
         probabilitiesByItemId={probabilitiesByItemId}
         isWon={phase === "won"}
         winningItemId={winningItem?.id ?? null}
-        wasSampled={wasSampled}
         densityTier={densityTier}
       />
     </div>

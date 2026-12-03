@@ -1,10 +1,14 @@
+// modes/claw-machine/ClawCabinetStage.tsx — Arcade claw cabinet with dense label-less capsule pile and grip reveal
 "use client";
 
 import { motion } from "motion/react";
+import type { RefObject } from "react";
+import type { DensityTier } from "@/types";
 import { CHUTE_X_PERCENT, type ClawCapsule } from "./claw-machine.logic";
 import type { ClawPhase } from "./useClawMachine";
 
 interface ClawCabinetStageProps {
+  cabinetRef: RefObject<HTMLDivElement | null>;
   capsules: ClawCapsule[];
   phase: ClawPhase;
   clawXPercent: number;
@@ -12,10 +16,12 @@ interface ClawCabinetStageProps {
   prongsOpen: boolean;
   grabbedItemId: string | null;
   winningItemId: string | null;
+  densityTier: DensityTier;
   prefersReducedMotion: boolean;
 }
 
 export function ClawCabinetStage({
+  cabinetRef,
   capsules,
   phase,
   clawXPercent,
@@ -23,15 +29,42 @@ export function ClawCabinetStage({
   prongsOpen,
   grabbedItemId,
   winningItemId,
+  densityTier,
   prefersReducedMotion,
 }: ClawCabinetStageProps) {
   const grabbedCapsule =
     capsules.find((capsule) => capsule.item.id === grabbedItemId) ?? null;
   const isWobbling = phase === "wobbling" || phase === "slipped";
+  const isDensePile = densityTier !== "comfortable";
+  const showGripName =
+    Boolean(grabbedCapsule) &&
+    (phase === "wobbling" || phase === "carrying" || phase === "won");
 
   return (
-    <div className="relative mx-auto h-[290px] w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div
+      ref={cabinetRef}
+      className={`relative mx-auto w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 ${
+        isDensePile ? "h-[330px] sm:h-[360px]" : "h-[280px] sm:h-[300px]"
+      }`}
+    >
       <div className="absolute inset-x-0 top-4 h-1.5 bg-zinc-200 dark:bg-zinc-800" />
+
+      {showGripName && grabbedCapsule ? (
+        <motion.div
+          key={`reveal-${grabbedCapsule.item.id}-${phase}`}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -6, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.2 }}
+          className="pointer-events-none absolute top-7 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-emerald-500/50 bg-white/95 px-3 py-1.5 text-center shadow-md backdrop-blur-xs dark:border-emerald-400/50 dark:bg-zinc-950/95"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+            {phase === "won" ? "Delivered prize" : "Capsule gripped"}
+          </p>
+          <p className="max-w-[260px] truncate text-sm font-bold text-zinc-950 sm:text-base dark:text-zinc-50">
+            {grabbedCapsule.item.label}
+          </p>
+        </motion.div>
+      ) : null}
 
       <motion.div
         animate={{ left: `${clawXPercent}%` }}
@@ -78,12 +111,20 @@ export function ClawCabinetStage({
 
           {grabbedCapsule && phase !== "won" ? (
             <div
-              className="-mt-1 flex h-11 w-11 items-center justify-center rounded-full border-2 border-white px-1 text-center shadow-sm dark:border-zinc-950"
-              style={{ backgroundColor: grabbedCapsule.accentHex }}
+              className="-mt-1 flex items-center justify-center rounded-full border-2 border-white px-1 text-center shadow-sm dark:border-zinc-950"
+              style={{
+                width: `${Math.max(24, grabbedCapsule.radiusPx * 2)}px`,
+                height: `${Math.max(24, grabbedCapsule.radiusPx * 2)}px`,
+                backgroundColor: grabbedCapsule.accentHex,
+              }}
             >
-              <span className="truncate text-[9px] font-semibold text-white">
-                {grabbedCapsule.item.label}
-              </span>
+              {!isDensePile ? (
+                <span className="truncate text-[9px] font-semibold text-white">
+                  {grabbedCapsule.item.label}
+                </span>
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-white/55" aria-hidden="true" />
+              )}
             </div>
           ) : null}
         </motion.div>
@@ -102,7 +143,7 @@ export function ClawCabinetStage({
             style={{ backgroundColor: grabbedCapsule.accentHex }}
           >
             <span className="truncate px-1 text-[9px] font-semibold text-white">
-              {grabbedCapsule.item.label}
+              {isDensePile ? `#${grabbedCapsule.slotIndex + 1}` : grabbedCapsule.item.label}
             </span>
           </motion.div>
         ) : null}
@@ -117,20 +158,30 @@ export function ClawCabinetStage({
           (phase === "won" && winningItemId === capsule.item.id);
         if (isPickedFromFloor) return null;
 
+        const d = capsule.radiusPx * 2;
         return (
           <div
             key={capsule.item.id}
             style={{
-              left: `${capsule.xPercent}%`,
-              bottom: `${16 - capsule.rowOffsetPx}px`,
+              left: `${capsule.xPx}px`,
+              bottom: `${capsule.bottomPx}px`,
+              width: `${d}px`,
+              height: `${d}px`,
               backgroundColor: capsule.accentHex,
             }}
-            className="absolute flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border-2 border-white px-1 text-center shadow-xs dark:border-zinc-950"
+            className="absolute flex -translate-x-1/2 items-center justify-center rounded-full border border-white/90 text-center shadow-xs dark:border-zinc-950"
             title={capsule.item.label}
           >
-            <span className="truncate text-[9px] font-semibold text-white">
-              {capsule.item.label}
-            </span>
+            {isDensePile ? (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 left-1.5 h-1.5 w-2.5 -rotate-25 rounded-full bg-white/40"
+              />
+            ) : (
+              <span className="truncate px-1 text-[9px] font-semibold text-white">
+                {capsule.item.label}
+              </span>
+            )}
           </div>
         );
       })}

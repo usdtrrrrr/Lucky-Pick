@@ -1,10 +1,9 @@
 import type { Pool, PoolItem } from "@/types";
 import {
+  buildDuckRaceLanes,
   clampUnit,
-  MAX_DUCK_LANES,
   RACE_CHECKPOINTS,
   runDuckRace,
-  sampleDuckRaceLanes,
   secureRandomUnit,
   SLOW_MOTION_START_PROGRESS,
   type DuckLane,
@@ -102,7 +101,7 @@ export function createDuckRacePlan(
 ): DuckRacePlan {
   const result = runDuckRace(pool, undefined, rng);
   const winner = result.selectedItems[0];
-  const lanes = sampleDuckRaceLanes(pool.items, MAX_DUCK_LANES, winner.id, rng);
+  const lanes = buildDuckRaceLanes(pool.items);
   const opponents = lanes.filter((lane) => lane.item.id !== winner.id);
   const rivalIndex = Math.min(
     opponents.length - 1,
@@ -182,7 +181,6 @@ export function createDuckRacePlan(
     leadChangesCount,
     runnerUpItem: rival.item,
     finishGapSeconds: gapSeconds,
-    wasSampled: pool.items.length > MAX_DUCK_LANES,
   };
 }
 

@@ -21,6 +21,7 @@ export {
   buildWheelSlices,
   createSpinPlan,
   describeSlicePath,
+  getSliceIndexAtPointer,
   getSpinItemWeight,
   normalizeDegrees,
   pickWeightedSlice,

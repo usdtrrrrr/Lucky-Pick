@@ -1,3 +1,4 @@
+// modes/claw-machine/useClawMachine.ts — Client animation timeline and state hook for Claw Machine
 "use client";
 
 import { useReducedMotion } from "motion/react";
@@ -7,11 +8,9 @@ import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   CHUTE_X_PERCENT,
+  computeClawCapsulePile,
   computeClawProbabilities,
   createClawPlan,
-  createDeterministicRng,
-  MAX_CLAW_CAPSULES,
-  sampleClawCapsules,
   type ClawCapsule,
   type ClawMachinePlan,
 } from "./claw-machine.logic";
@@ -27,6 +26,8 @@ export type ClawPhase =
   | "won";
 
 export interface UseClawMachineOptions extends ModeRendererProps {
+  cabinetWidth: number;
+  cabinetHeight: number;
   onTick?: () => void;
 }
 
@@ -38,7 +39,6 @@ export interface UseClawMachineResult {
   prongsOpen: boolean;
   grabbedItemId: string | null;
   didSlipRound: boolean;
-  wasSampled: boolean;
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
   lastResult: ModePickResult | null;
@@ -50,6 +50,8 @@ export function useClawMachine({
   pool,
   isRecording,
   autoRunToken,
+  cabinetWidth,
+  cabinetHeight,
   onPickComplete,
   onTick,
 }: UseClawMachineOptions): UseClawMachineResult {
@@ -95,23 +97,20 @@ export function useClawMachine({
     [pool.items]
   );
 
-  const previewCapsules = useMemo(() => {
-    const rng = createDeterministicRng(
-      `${pool.id}:${pool.items.map((i) => i.id).join(",")}`
-    );
-    return sampleClawCapsules(pool.items, MAX_CLAW_CAPSULES, undefined, rng);
-  }, [pool.id, pool.items]);
+  const previewLayout = useMemo(
+    () => computeClawCapsulePile(pool.items, cabinetWidth, cabinetHeight),
+    [cabinetHeight, cabinetWidth, pool.items]
+  );
 
   const startGrab = useCallback(() => {
-    const busy =
-      phase !== "ready" && phase !== "won";
+    const busy = phase !== "ready" && phase !== "won";
     if (pool.items.length < 2 || busy || isRecording) return;
 
     clearTimers();
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
 
-    const plan = createClawPlan(pool);
+    const plan = createClawPlan(pool, cabinetWidth, cabinetHeight);
     setActivePlan(plan);
     setLastResult(null);
     setGrabbedItemId(null);
@@ -128,7 +127,8 @@ export function useClawMachine({
     }
 
     const targetX = plan.targetCapsule.xPercent;
-    const dropPx = 154 + plan.targetCapsule.rowOffsetPx;
+    const dropPx = plan.targetCapsule.clawDropPx;
+    const liftPx = Math.max(36, Math.round(dropPx * 0.52));
 
     setPhase("drifting");
     setProngsOpen(true);
@@ -151,7 +151,7 @@ export function useClawMachine({
     schedule(() => {
       setProngsOpen(false);
       setGrabbedItemId(plan.targetCapsule.item.id);
-      setCableDropPx(92);
+      setCableDropPx(liftPx);
       setPhase("wobbling");
       onTickRef.current?.();
     }, 1680, runId);
@@ -173,7 +173,7 @@ export function useClawMachine({
       schedule(() => {
         setProngsOpen(false);
         setGrabbedItemId(plan.targetCapsule.item.id);
-        setCableDropPx(48);
+        setCableDropPx(44);
         setPhase("carrying");
         setClawXPercent(CHUTE_X_PERCENT);
         onTickRef.current?.();
@@ -189,7 +189,7 @@ export function useClawMachine({
     }
 
     schedule(() => {
-      setCableDropPx(48);
+      setCableDropPx(44);
       setPhase("carrying");
       setClawXPercent(CHUTE_X_PERCENT);
       onTickRef.current?.();
@@ -201,11 +201,21 @@ export function useClawMachine({
       setLastResult(plan.result);
       void onPickComplete(plan.result);
     }, 3020, runId);
-  }, [clearTimers, isRecording, onPickComplete, phase, pool, prefersReducedMotion, schedule]);
+  }, [
+    cabinetHeight,
+    cabinetWidth,
+    clearTimers,
+    isRecording,
+    onPickComplete,
+    phase,
+    pool,
+    prefersReducedMotion,
+    schedule,
+  ]);
 
   useAutoRunTrigger(autoRunToken, startGrab);
 
-  const capsules = activePlan?.capsules ?? previewCapsules;
+  const capsules = activePlan?.capsules ?? previewLayout.capsules;
 
   return {
     phase,
@@ -215,9 +225,6 @@ export function useClawMachine({
     prongsOpen,
     grabbedItemId,
     didSlipRound: activePlan?.didSlip ?? false,
-    wasSampled: activePlan
-      ? activePlan.wasSampled
-      : pool.items.length > MAX_CLAW_CAPSULES,
     totalWeight,
     probabilitiesByItemId,
     lastResult,

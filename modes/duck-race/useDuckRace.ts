@@ -1,3 +1,4 @@
+// modes/duck-race/useDuckRace.ts — Duck Race state machine running all pool items with countdown, slow-mo, and photo finish
 "use client";
 
 import { useReducedMotion } from "motion/react";
@@ -6,10 +7,8 @@ import type { ModePickResult, PoolItem } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
+  buildDuckRaceLanes,
   computeDuckRaceProbabilities,
-  createDeterministicRng,
-  MAX_DUCK_LANES,
-  sampleDuckRaceLanes,
   type DuckLane,
   type DuckRacePlan,
   type RaceCommentaryEvent,
@@ -43,7 +42,6 @@ export interface UseDuckRaceResult {
   activeCommentary: RaceCommentaryEvent | null;
   isSlowMotion: boolean;
   isPhotoFinish: boolean;
-  wasSampled: boolean;
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
   lastResult: ModePickResult | null;
@@ -83,12 +81,10 @@ export function useDuckRace({
     [pool.items]
   );
 
-  const previewLanes = useMemo(() => {
-    const rng = createDeterministicRng(
-      `${pool.id}:${pool.items.map((item) => item.id).join(",")}`
-    );
-    return sampleDuckRaceLanes(pool.items, MAX_DUCK_LANES, undefined, rng);
-  }, [pool.id, pool.items]);
+  const previewLanes = useMemo(
+    () => buildDuckRaceLanes(pool.items),
+    [pool.items]
+  );
 
   const clearTimers = useCallback(() => {
     if (rafRef.current !== null) {
@@ -127,7 +123,10 @@ export function useDuckRace({
         setRaceProgress(progress);
 
         const snapshot = evaluateRaceFrame(plan, progress);
-        if (prevLeaderRef.current && snapshot.leaderId !== prevLeaderRef.current) {
+        if (
+          prevLeaderRef.current &&
+          snapshot.leaderId !== prevLeaderRef.current
+        ) {
           onTickRef.current?.();
         }
         prevLeaderRef.current = snapshot.leaderId;
@@ -198,14 +197,25 @@ export function useDuckRace({
         }
       }, delay);
     }
-  }, [beginRaceAnimation, clearTimers, isRecording, onPickComplete, phase, pool, prefersReducedMotion, scheduleTimeout]);
+  }, [
+    beginRaceAnimation,
+    clearTimers,
+    isRecording,
+    onPickComplete,
+    phase,
+    pool,
+    prefersReducedMotion,
+    scheduleTimeout,
+  ]);
 
   useAutoRunTrigger(autoRunToken, startRace);
 
   const lanes = activePlan?.lanes ?? previewLanes;
   const frameSnapshot = useMemo(() => {
     if (activePlan) return evaluateRaceFrame(activePlan, raceProgress);
-    const positionsByItemId = Object.fromEntries(lanes.map((l) => [l.item.id, 0]));
+    const positionsByItemId = Object.fromEntries(
+      lanes.map((l) => [l.item.id, 0])
+    );
     return {
       positionsByItemId,
       rankings: lanes,
@@ -225,7 +235,6 @@ export function useDuckRace({
     activeCommentary: frameSnapshot.activeCommentary,
     isSlowMotion: phase === "racing" && frameSnapshot.isSlowMotion,
     isPhotoFinish: phase === "photo-finish",
-    wasSampled: activePlan ? activePlan.wasSampled : pool.items.length > MAX_DUCK_LANES,
     totalWeight,
     probabilitiesByItemId,
     lastResult,

@@ -75,7 +75,7 @@ export function CollapsibleOddsSection({
       {isOpen ? (
         <div
           id={contentId}
-          className="border-t border-zinc-200 px-3 py-2.5 dark:border-zinc-800"
+          className="max-h-48 overflow-y-auto border-t border-zinc-200 px-3 py-2 dark:border-zinc-800"
         >
           {children}
         </div>

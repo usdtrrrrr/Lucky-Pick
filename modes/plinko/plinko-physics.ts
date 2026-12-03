@@ -1,9 +1,14 @@
-import type {
-  PlinkoImpact,
-  PlinkoPeg,
-  PlinkoPhysicsFrame,
-  PlinkoSlot,
+// modes/plinko/plinko-physics.ts — Fixed-timestep 2D Plinko physics scaled to slot count and widths
+import {
+  computePlinkoGeometry,
+  type PlinkoGeometry,
+  type PlinkoImpact,
+  type PlinkoPeg,
+  type PlinkoPhysicsFrame,
+  type PlinkoSlot,
 } from "./plinko.logic";
+
+export { computePlinkoGeometry };
 
 export const PLINKO_WORLD_W = 640;
 export const PLINKO_WORLD_H = 400;
@@ -22,7 +27,6 @@ const WALL_RESTITUTION = 0.5;
 const FLOOR_RESTITUTION = 0.44;
 const TANGENT_FRICTION = 0.06;
 const AIR_DAMPING = 0.9992;
-const STEER_START_Y = 208;
 const MAX_SIM_FRAMES = 720;
 
 interface SimState {
@@ -37,8 +41,10 @@ export interface PlinkoSimulationOptions {
   initialVx: number;
   pegs: PlinkoPeg[];
   slots: PlinkoSlot[];
+  geometry: PlinkoGeometry;
   steeringTargetXWorld?: number;
   steeringGain?: number;
+  steerStartY?: number;
   rng: () => number;
 }
 
@@ -48,6 +54,7 @@ function clamp(value: number, min: number, max: number): number {
 
 function resolveCircleHit(
   state: SimState,
+  ballRadius: number,
   cx: number,
   cy: number,
   otherRadius: number,
@@ -57,7 +64,7 @@ function resolveCircleHit(
   impacts: PlinkoImpact[],
   rng: () => number
 ): boolean {
-  const minDist = PLINKO_BALL_RADIUS + otherRadius;
+  const minDist = ballRadius + otherRadius;
   const dx = state.x - cx;
   const dy = state.y - cy;
   const distSq = dx * dx + dy * dy;
@@ -70,8 +77,8 @@ function resolveCircleHit(
   const nx = rx / len;
   const ny = ry / len;
 
-  state.x = cx + nx * (minDist + 0.03);
-  state.y = cy + ny * (minDist + 0.03);
+  state.x = cx + nx * (minDist + 0.02);
+  state.y = cy + ny * (minDist + 0.02);
 
   const vn = state.vx * nx + state.vy * ny;
   if (vn >= 0) return false;
@@ -96,18 +103,20 @@ function resolveCircleHit(
 function resolveWallsAndDividers(
   state: SimState,
   dividerXs: number[],
+  geometry: PlinkoGeometry,
   impacts: PlinkoImpact[],
   rng: () => number
 ): void {
-  if (state.x < PLINKO_BALL_RADIUS) {
-    state.x = PLINKO_BALL_RADIUS + 0.02;
+  const { ballRadius, dividerHalfW } = geometry;
+  if (state.x < ballRadius) {
+    state.x = ballRadius + 0.02;
     if (state.vx < 0) {
       const spd = -state.vx;
       state.vx = -state.vx * WALL_RESTITUTION;
       if (spd > 18) impacts.push({ pegKey: null, kind: "wall", speed: spd, normalX: 1, normalY: 0 });
     }
-  } else if (state.x > PLINKO_WORLD_W - PLINKO_BALL_RADIUS) {
-    state.x = PLINKO_WORLD_W - PLINKO_BALL_RADIUS - 0.02;
+  } else if (state.x > PLINKO_WORLD_W - ballRadius) {
+    state.x = PLINKO_WORLD_W - ballRadius - 0.02;
     if (state.vx > 0) {
       const spd = state.vx;
       state.vx = -state.vx * WALL_RESTITUTION;
@@ -117,22 +126,15 @@ function resolveWallsAndDividers(
 
   for (const divX of dividerXs) {
     const capHit = resolveCircleHit(
-      state,
-      divX,
-      PLINKO_SLOT_TOP_Y,
-      PLINKO_DIVIDER_HALF_W,
-      WALL_RESTITUTION,
-      "divider",
-      null,
-      impacts,
-      rng
+      state, ballRadius, divX, PLINKO_SLOT_TOP_Y, dividerHalfW,
+      WALL_RESTITUTION, "divider", null, impacts, rng
     );
     if (!capHit && state.y > PLINKO_SLOT_TOP_Y) {
-      const minSep = PLINKO_BALL_RADIUS + PLINKO_DIVIDER_HALF_W;
+      const minSep = ballRadius + dividerHalfW;
       const dxDiv = state.x - divX;
       if (Math.abs(dxDiv) < minSep) {
         const sign = dxDiv >= 0 ? 1 : -1;
-        state.x = divX + sign * (minSep + 0.03);
+        state.x = divX + sign * (minSep + 0.02);
         if (state.vx * sign < 0) {
           const spd = Math.abs(state.vx);
           state.vx = -state.vx * WALL_RESTITUTION;
@@ -148,8 +150,10 @@ export function simulatePlinkoDrop({
   initialVx,
   pegs,
   slots,
+  geometry,
   steeringTargetXWorld,
   steeringGain = 1,
+  steerStartY = 208,
   rng,
 }: PlinkoSimulationOptions): { frames: PlinkoPhysicsFrame[]; finalXNorm: number } {
   const pegWorld = pegs.map((peg) => ({
@@ -158,10 +162,10 @@ export function simulatePlinkoDrop({
     y: peg.y * PLINKO_WORLD_H,
   }));
   const dividerXs = slots.slice(1).map((slot) => slot.startX * PLINKO_WORLD_W);
-  const floorBallY = PLINKO_SLOT_FLOOR_Y - PLINKO_BALL_RADIUS;
+  const floorBallY = PLINKO_SLOT_FLOOR_Y - geometry.ballRadius;
 
   const state: SimState = {
-    x: clamp(dropXWorld, PLINKO_BALL_RADIUS + 4, PLINKO_WORLD_W - PLINKO_BALL_RADIUS - 4),
+    x: clamp(dropXWorld, geometry.ballRadius + 1, PLINKO_WORLD_W - geometry.ballRadius - 1),
     y: 22,
     vx: initialVx,
     vy: 24,
@@ -179,10 +183,14 @@ export function simulatePlinkoDrop({
 
     for (let sub = 0; sub < SUBSTEPS; sub++) {
       state.vy += GRAVITY * SUB_DT;
-      if (steeringTargetXWorld !== undefined && state.y >= STEER_START_Y && state.y < PLINKO_SLOT_TOP_Y + 4) {
+      if (steeringTargetXWorld !== undefined && state.y >= steerStartY && state.y < PLINKO_SLOT_TOP_Y + 4) {
         const dxTarget = steeringTargetXWorld - state.x;
-        state.vx += clamp(dxTarget * 15 * steeringGain, -520 * steeringGain, 520 * steeringGain) * SUB_DT;
-        if (Math.abs(dxTarget) < 28) state.vx *= 1 - 1.8 * SUB_DT;
+        const accel = clamp(
+          dxTarget * 28 * steeringGain - state.vx * 5.2 * steeringGain,
+          -920 * steeringGain,
+          920 * steeringGain
+        );
+        state.vx += accel * SUB_DT;
       }
 
       state.vx *= AIR_DAMPING;
@@ -190,10 +198,13 @@ export function simulatePlinkoDrop({
       state.x += state.vx * SUB_DT;
       state.y += state.vy * SUB_DT;
 
-      resolveWallsAndDividers(state, dividerXs, frameImpacts, rng);
+      resolveWallsAndDividers(state, dividerXs, geometry, frameImpacts, rng);
 
       for (const peg of pegWorld) {
-        resolveCircleHit(state, peg.x, peg.y, PLINKO_PEG_RADIUS, PEG_RESTITUTION, "peg", peg.key, frameImpacts, rng);
+        resolveCircleHit(
+          state, geometry.ballRadius, peg.x, peg.y, geometry.pegRadius,
+          PEG_RESTITUTION, "peg", peg.key, frameImpacts, rng
+        );
       }
 
       if (state.y >= floorBallY) {

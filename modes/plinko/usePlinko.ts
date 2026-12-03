@@ -1,3 +1,4 @@
+// modes/plinko/usePlinko.ts — Interpolated physics playback and state hook for Plinko
 "use client";
 
 import { useReducedMotion } from "motion/react";
@@ -7,11 +8,10 @@ import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
+  buildPlinkoSlots,
   computePlinkoProbabilities,
-  createDeterministicRng,
-  MAX_PLINKO_SLOTS,
-  samplePlinkoSlots,
   type PlinkoDropPlan,
+  type PlinkoGeometry,
   type PlinkoPeg,
   type PlinkoSlot,
 } from "./plinko.logic";
@@ -27,6 +27,7 @@ import {
   type PlinkoTrailPoint,
 } from "./plinko-effects";
 import { buildPlinkoPegs, createPlinkoDropPlan } from "./plinko-path";
+import { computePlinkoGeometry } from "./plinko-physics";
 
 export type PlinkoPhase = "ready" | "dropping" | "landed";
 export type { PlinkoBallSquash, PlinkoPegEffect, PlinkoTrailPoint };
@@ -38,13 +39,13 @@ export interface UsePlinkoOptions extends ModeRendererProps {
 export interface UsePlinkoResult {
   phase: PlinkoPhase;
   slots: PlinkoSlot[];
+  geometry: PlinkoGeometry;
   pegs: PlinkoPeg[];
   ballPos: { x: number; y: number } | null;
   trail: PlinkoTrailPoint[];
   pegEffects: Record<string, PlinkoPegEffect>;
   ballSquash: PlinkoBallSquash | null;
   isSlowLastBounce: boolean;
-  wasSampled: boolean;
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
   lastResult: ModePickResult | null;
@@ -91,14 +92,15 @@ export function usePlinko({
     [pool.items]
   );
 
-  const previewSlots = useMemo(() => {
-    const rng = createDeterministicRng(
-      `${pool.id}:${pool.items.map((i) => i.id).join(",")}`
-    );
-    return samplePlinkoSlots(pool.items, MAX_PLINKO_SLOTS, undefined, rng);
-  }, [pool.id, pool.items]);
-
-  const pegs = useMemo(() => buildPlinkoPegs(), []);
+  const previewSlots = useMemo(() => buildPlinkoSlots(pool.items), [pool.items]);
+  const previewGeometry = useMemo(
+    () => computePlinkoGeometry(previewSlots),
+    [previewSlots]
+  );
+  const previewPegs = useMemo(
+    () => buildPlinkoPegs(previewGeometry),
+    [previewGeometry]
+  );
 
   const dropBall = useCallback(() => {
     if (pool.items.length < 2 || phase === "dropping" || isRecording) return;
@@ -208,19 +210,19 @@ export function usePlinko({
   useAutoRunTrigger(autoRunToken, dropBall);
 
   const slots = activePlan?.slots ?? previewSlots;
+  const geometry = activePlan?.geometry ?? previewGeometry;
+  const pegs = activePlan?.pegs ?? previewPegs;
 
   return {
     phase,
     slots,
+    geometry,
     pegs,
     ballPos,
     trail,
     pegEffects,
     ballSquash,
     isSlowLastBounce,
-    wasSampled: activePlan
-      ? activePlan.wasSampled
-      : pool.items.length > MAX_PLINKO_SLOTS,
     totalWeight,
     probabilitiesByItemId,
     lastResult,

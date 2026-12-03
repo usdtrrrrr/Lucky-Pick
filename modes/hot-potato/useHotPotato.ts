@@ -1,3 +1,4 @@
+// modes/hot-potato/useHotPotato.ts — Client state and accelerating pass timer for Hot Potato
 "use client";
 
 import { useReducedMotion } from "motion/react";
@@ -6,11 +7,9 @@ import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
+  buildHotPotatoSeats,
   computeHotPotatoProbabilities,
-  createDeterministicRng,
   createHotPotatoPlan,
-  MAX_HOT_POTATO_SEATS,
-  sampleHotPotatoSeats,
   type HotPotatoPlan,
   type HotPotatoSeat,
 } from "./hot-potato.logic";
@@ -27,7 +26,6 @@ export interface UseHotPotatoResult {
   activeSeatIndex: number | null;
   fuseRemaining: number;
   passCount: number;
-  wasSampled: boolean;
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
   lastResult: ModePickResult | null;
@@ -79,12 +77,10 @@ export function useHotPotato({
     [pool.items]
   );
 
-  const previewSeats = useMemo(() => {
-    const rng = createDeterministicRng(
-      `${pool.id}:${pool.items.map((i) => i.id).join(",")}`
-    );
-    return sampleHotPotatoSeats(pool.items, MAX_HOT_POTATO_SEATS, undefined, rng);
-  }, [pool.id, pool.items]);
+  const previewSeats = useMemo(
+    () => buildHotPotatoSeats(pool.items),
+    [pool.items]
+  );
 
   const startRound = useCallback(() => {
     if (
@@ -156,9 +152,6 @@ export function useHotPotato({
     activeSeatIndex,
     fuseRemaining,
     passCount,
-    wasSampled: activePlan
-      ? activePlan.wasSampled
-      : pool.items.length > MAX_HOT_POTATO_SEATS,
     totalWeight,
     probabilitiesByItemId,
     lastResult,

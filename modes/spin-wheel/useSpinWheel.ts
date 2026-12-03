@@ -1,6 +1,7 @@
+// modes/spin-wheel/useSpinWheel.ts — Motion-synced spin wheel hook with live pointer slice tracking and tick audio
 "use client";
 
-import { useReducedMotion } from "motion/react";
+import { animate, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -8,10 +9,12 @@ import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   buildWheelSlices,
   createSpinPlan,
+  getSliceIndexAtPointer,
   type WheelSlice,
 } from "./spin-wheel.logic";
 
 export const SPIN_DURATION_SECONDS = 3.4;
+const MIN_TICK_INTERVAL_MS = 38;
 
 export interface UseSpinWheelOptions extends ModeRendererProps {
   onTick?: () => void;
@@ -20,12 +23,11 @@ export interface UseSpinWheelOptions extends ModeRendererProps {
 export interface UseSpinWheelResult {
   slices: WheelSlice[];
   totalWeight: number;
-  rotation: number;
-  spinDuration: number;
+  rotationMotion: MotionValue<number>;
+  pointerSlice: WheelSlice | null;
   isSpinning: boolean;
   lastResult: ModePickResult | null;
   handleSpin: () => void;
-  settlePendingSpin: () => void;
 }
 
 export function useSpinWheel({
@@ -35,94 +37,110 @@ export function useSpinWheel({
   onPickComplete,
   onTick,
 }: UseSpinWheelOptions): UseSpinWheelResult {
-  const prefersReducedMotion = useReducedMotion();
-  const [rotation, setRotation] = useState(0);
-  const [spinDuration, setSpinDuration] = useState(0);
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const rotationMotion = useMotionValue(0);
   const [isSpinning, setIsSpinning] = useState(false);
+  const [pointerSliceIndex, setPointerSliceIndex] = useState(0);
   const [lastResult, setLastResult] = useState<ModePickResult | null>(null);
 
-  const pendingResultRef = useRef<ModePickResult | null>(null);
+  const rotationRef = useRef(0);
+  const lastTickAtRef = useRef(0);
+  const lastPointerIndexRef = useRef(-1);
+  const animControlsRef = useRef<ReturnType<typeof animate> | null>(null);
   const onTickRef = useRef(onTick);
 
   useEffect(() => {
     onTickRef.current = onTick;
   }, [onTick]);
 
+  useEffect(() => {
+    return () => {
+      animControlsRef.current?.stop();
+    };
+  }, []);
+
   const { slices, totalWeight } = useMemo(
     () => buildWheelSlices(pool.items),
     [pool.items]
   );
-
-  useEffect(() => {
-    if (!isSpinning || prefersReducedMotion) {
-      return;
-    }
-
-    let cancelled = false;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    const startedAt = performance.now();
-    const totalMs = SPIN_DURATION_SECONDS * 1000 - 160;
-
-    const scheduleTick = () => {
-      if (cancelled) return;
-      onTickRef.current?.();
-      const elapsed = performance.now() - startedAt;
-      if (elapsed >= totalMs) return;
-      const progress = elapsed / totalMs;
-      const delay = Math.round(65 + 245 * progress * progress);
-      timeoutId = setTimeout(scheduleTick, delay);
-    };
-
-    timeoutId = setTimeout(scheduleTick, 55);
-
-    return () => {
-      cancelled = true;
-      if (timeoutId !== null) clearTimeout(timeoutId);
-    };
-  }, [isSpinning, prefersReducedMotion]);
-
-  const settlePendingSpin = useCallback(() => {
-    const pending = pendingResultRef.current;
-    if (!pending) return;
-    pendingResultRef.current = null;
-    setLastResult(pending);
-    setIsSpinning(false);
-    void onPickComplete(pending);
-  }, [onPickComplete]);
 
   const handleSpin = useCallback(() => {
     if (pool.items.length < 2 || isSpinning || isRecording) {
       return;
     }
 
+    animControlsRef.current?.stop();
+
     const extraSpins = prefersReducedMotion ? 0 : 5;
-    const plan = createSpinPlan(pool, rotation, extraSpins);
+    const plan = createSpinPlan(pool, rotationRef.current, extraSpins);
 
     if (prefersReducedMotion) {
-      pendingResultRef.current = null;
-      setSpinDuration(0.01);
-      setRotation(plan.targetRotation);
+      rotationRef.current = plan.targetRotation;
+      rotationMotion.set(plan.targetRotation);
+      lastPointerIndexRef.current = plan.winningSlice.index;
+      setPointerSliceIndex(plan.winningSlice.index);
       setLastResult(plan.result);
       void onPickComplete(plan.result);
       return;
     }
 
-    pendingResultRef.current = plan.result;
     setIsSpinning(true);
-    setSpinDuration(SPIN_DURATION_SECONDS);
-    setRotation(plan.targetRotation);
-  }, [isRecording, isSpinning, onPickComplete, pool, prefersReducedMotion, rotation]);
+    setLastResult(null);
+    lastTickAtRef.current = 0;
+
+    const controls = animate(rotationMotion, plan.targetRotation, {
+      duration: SPIN_DURATION_SECONDS,
+      ease: [0.15, 0.88, 0.2, 1],
+      onUpdate: (latest) => {
+        rotationRef.current = latest;
+        const idx = getSliceIndexAtPointer(slices, latest);
+        if (idx >= 0 && idx !== lastPointerIndexRef.current) {
+          lastPointerIndexRef.current = idx;
+          setPointerSliceIndex(idx);
+          const now = performance.now();
+          if (now - lastTickAtRef.current >= MIN_TICK_INTERVAL_MS) {
+            lastTickAtRef.current = now;
+            onTickRef.current?.();
+          }
+        }
+      },
+      onComplete: () => {
+        rotationRef.current = plan.targetRotation;
+        const finalIdx = getSliceIndexAtPointer(slices, plan.targetRotation);
+        lastPointerIndexRef.current = finalIdx;
+        setPointerSliceIndex(finalIdx >= 0 ? finalIdx : plan.winningSlice.index);
+        setIsSpinning(false);
+        setLastResult(plan.result);
+        void onPickComplete(plan.result);
+      },
+    });
+
+    animControlsRef.current = controls;
+  }, [
+    isRecording,
+    isSpinning,
+    onPickComplete,
+    pool,
+    prefersReducedMotion,
+    rotationMotion,
+    slices,
+  ]);
 
   useAutoRunTrigger(autoRunToken, handleSpin);
+
+  const safeIndex =
+    pointerSliceIndex >= 0 && pointerSliceIndex < slices.length
+      ? pointerSliceIndex
+      : 0;
+  const pointerSlice = slices[safeIndex] ?? null;
 
   return {
     slices,
     totalWeight,
-    rotation,
-    spinDuration,
+    rotationMotion,
+    pointerSlice,
     isSpinning,
     lastResult,
     handleSpin,
-    settlePendingSpin,
   };
 }

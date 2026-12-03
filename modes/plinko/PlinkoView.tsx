@@ -1,3 +1,4 @@
+// modes/plinko/PlinkoView.tsx — Stage-fitted Plinko view with proportional slots and compact roster legend
 "use client";
 
 import { ArrowDown, RotateCcw } from "lucide-react";
@@ -8,8 +9,10 @@ import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { getPlinkoItemWeight } from "./plinko.logic";
-import { PlinkoBoard } from "./PlinkoBoard";
+import { PLINKO_WORLD_W } from "./plinko-physics";
+import { PLINKO_LABEL_MIN_WIDTH, PlinkoBoard } from "./PlinkoBoard";
 import { PlinkoOddsList } from "./PlinkoOddsList";
+import { PlinkoRosterLegend } from "./PlinkoRosterLegend";
 import { usePlinko } from "./usePlinko";
 
 export function PlinkoView({
@@ -32,13 +35,13 @@ export function PlinkoView({
   const {
     phase,
     slots,
+    geometry,
     pegs,
     ballPos,
     trail,
     pegEffects,
     ballSquash,
     isSlowLastBounce,
-    wasSampled,
     totalWeight,
     probabilitiesByItemId,
     lastResult,
@@ -52,37 +55,36 @@ export function PlinkoView({
     onTick: triggerTick,
   });
 
-  const activeSlotIds = useMemo(
-    () => new Set(slots.map((s) => s.item.id)),
-    [slots]
-  );
   const winningItem = lastResult?.selectedItems[0] ?? null;
+  const winningSlot = useMemo(
+    () => (winningItem ? slots.find((s) => s.item.id === winningItem.id) ?? null : null),
+    [slots, winningItem]
+  );
+
+  const showNumbersOnly = useMemo(
+    () =>
+      densityTier !== "comfortable" ||
+      slots.some((s) => (s.endX - s.startX) * PLINKO_WORLD_W < PLINKO_LABEL_MIN_WIDTH),
+    [densityTier, slots]
+  );
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 sm:px-5 dark:border-zinc-800">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="truncate text-sm font-semibold tracking-tight text-zinc-950 sm:text-base dark:text-zinc-50">
             {pool.name}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Plinko</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">{slots.length} slots</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              Total weight {formatWeight(totalWeight)}
-            </span>
-          </div>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+            Plinko · {slots.length} slots · Wt {formatWeight(totalWeight)}
+          </span>
         </div>
 
         <button
           type="button"
           onClick={dropBall}
-          disabled={
-            pool.items.length < 2 || phase === "dropping" || isRecording
-          }
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
+          disabled={pool.items.length < 2 || phase === "dropping" || isRecording}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           {lastResult ? (
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -101,9 +103,10 @@ export function PlinkoView({
         </button>
       </div>
 
-      <div className="flex flex-col gap-5 border-b border-zinc-200 bg-zinc-50/70 px-5 py-7 dark:border-zinc-800 dark:bg-zinc-950/40">
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden border-b border-zinc-200 bg-zinc-50/70 px-4 py-3 sm:px-5 sm:py-4 dark:border-zinc-800 dark:bg-zinc-950/40">
         <PlinkoBoard
           slots={slots}
+          geometry={geometry}
           pegs={pegs}
           ballPos={ballPos}
           trail={trail}
@@ -111,9 +114,18 @@ export function PlinkoView({
           ballSquash={ballSquash}
           winningItemId={winningItem?.id ?? null}
           isLanded={phase === "landed"}
+          showNumbersOnly={showNumbersOnly}
         />
 
-        <div className="min-h-[60px] text-center">
+        {showNumbersOnly ? (
+          <PlinkoRosterLegend
+            slots={slots}
+            winningItemId={winningItem?.id ?? null}
+            isLanded={phase === "landed"}
+          />
+        ) : null}
+
+        <div className="min-h-[48px] shrink-0 text-center">
           <AnimatePresence mode="wait">
             {phase === "dropping" ? (
               <motion.div
@@ -122,13 +134,13 @@ export function PlinkoView({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.14 }}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   {isSlowLastBounce ? "Slow last bounce" : "Bouncing through pegs"}
                 </p>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  Slot widths scale with weight; crypto draw decides the landing slot
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Every item has a proportional slot; crypto draw picks the winner
                 </p>
               </motion.div>
             ) : winningItem && lastResult ? (
@@ -138,21 +150,17 @@ export function PlinkoView({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  Ball settled in slot
+                  {winningSlot ? `Settled in slot #${winningSlot.slotIndex + 1}` : "Ball settled in slot"}
                 </p>
-                <p className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                <p className="truncate text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50">
                   {winningItem.label}
                 </p>
                 <p className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                   Weight {formatWeight(getPlinkoItemWeight(winningItem))} ·{" "}
-                  {(
-                    (lastResult.probabilitiesByItemId[winningItem.id] ?? 0) *
-                    100
-                  ).toFixed(1)}
-                  % share
+                  {((lastResult.probabilitiesByItemId[winningItem.id] ?? 0) * 100).toFixed(1)}% share
                 </p>
               </motion.div>
             ) : (
@@ -162,7 +170,7 @@ export function PlinkoView({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.14 }}
-                className="space-y-1"
+                className="space-y-0.5"
               >
                 <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   Ready to drop
@@ -178,11 +186,9 @@ export function PlinkoView({
 
       <PlinkoOddsList
         items={pool.items}
-        activeSlotIds={activeSlotIds}
         probabilitiesByItemId={probabilitiesByItemId}
         isLanded={phase === "landed"}
         winningItemId={winningItem?.id ?? null}
-        wasSampled={wasSampled}
         densityTier={densityTier}
       />
     </div>

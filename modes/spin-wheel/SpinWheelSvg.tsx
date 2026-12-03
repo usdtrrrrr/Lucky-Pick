@@ -1,14 +1,15 @@
+// modes/spin-wheel/SpinWheelSvg.tsx — Stage-sized SVG wheel supporting label-free compact/dense rendering
 "use client";
 
-import { motion } from "motion/react";
+import { motion, type MotionValue } from "motion/react";
 import { describeSlicePath, type WheelSlice } from "./spin-wheel.logic";
 
 interface SpinWheelSvgProps {
   slices: WheelSlice[];
-  rotation: number;
-  durationSeconds: number;
+  rotationMotion: MotionValue<number>;
+  wheelSizePx: number;
+  hideSliceLabels: boolean;
   winningItemId: string | null;
-  onSpinAnimationComplete: () => void;
 }
 
 const CENTER = 160;
@@ -25,13 +26,23 @@ function truncateLabel(label: string, sweepAngle: number): string {
 
 export function SpinWheelSvg({
   slices,
-  rotation,
-  durationSeconds,
+  rotationMotion,
+  wheelSizePx,
+  hideSliceLabels,
   winningItemId,
-  onSpinAnimationComplete,
 }: SpinWheelSvgProps) {
+  const strokeWidthClass =
+    slices.length > 30
+      ? "stroke-[0.65]"
+      : slices.length > 16
+        ? "stroke-[1]"
+        : "stroke-[1.5]";
+
   return (
-    <div className="relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
+    <div
+      style={{ width: `${wheelSizePx}px`, height: `${wheelSizePx}px` }}
+      className="relative flex shrink-0 items-center justify-center"
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2"
@@ -50,18 +61,13 @@ export function SpinWheelSvg({
       </div>
 
       <motion.div
-        animate={{ rotate: rotation }}
-        transition={{
-          duration: durationSeconds,
-          ease: [0.15, 0.88, 0.2, 1],
-        }}
-        onAnimationComplete={onSpinAnimationComplete}
+        style={{ rotate: rotationMotion }}
         className="h-full w-full will-change-transform"
       >
         <svg
           viewBox="0 0 320 320"
           role="img"
-          aria-label="Weighted spin wheel"
+          aria-label={`Weighted spin wheel with ${slices.length} slices`}
           className="h-full w-full"
         >
           <circle
@@ -98,11 +104,11 @@ export function SpinWheelSvg({
                 <g key={slice.item.id}>
                   <path
                     d={pathData}
-                    className={`${slice.fillClass} stroke-white stroke-[1.5] transition-opacity duration-150 dark:stroke-zinc-950 ${
-                      winningItemId && !isWinner ? "opacity-75" : "opacity-100"
+                    className={`${slice.fillClass} stroke-white ${strokeWidthClass} transition-opacity duration-150 dark:stroke-zinc-950 ${
+                      winningItemId && !isWinner ? "opacity-70" : "opacity-100"
                     }`}
                   />
-                  {slice.sweepAngle >= 16 ? (
+                  {!hideSliceLabels && slice.sweepAngle >= 16 ? (
                     <text
                       x={labelX}
                       y={labelY}
@@ -122,7 +128,7 @@ export function SpinWheelSvg({
           <circle
             cx={CENTER}
             cy={CENTER}
-            r={26}
+            r={24}
             className="fill-white stroke-zinc-200 stroke-2 dark:fill-zinc-900 dark:stroke-zinc-700"
           />
           <circle

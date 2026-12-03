@@ -1,7 +1,7 @@
+// modes/hot-potato/hot-potato.logic.ts — All-item Hot Potato draw and accelerating pass planner
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
 
 export const HOT_POTATO_MODE_ID = "hot-potato";
-export const MAX_HOT_POTATO_SEATS = 16;
 
 export interface HotPotatoSeat {
   seatIndex: number;
@@ -24,7 +24,6 @@ export interface HotPotatoPlan {
   seats: HotPotatoSeat[];
   targetSeatIndex: number;
   passes: HotPotatoPassStep[];
-  wasSampled: boolean;
 }
 
 export function getHotPotatoWeight(item: PoolItem): number {
@@ -48,21 +47,6 @@ export function secureRandomUnit(): number {
     return buffer[0] / 4294967296;
   }
   return Math.random();
-}
-
-export function createDeterministicRng(seedText: string): () => number {
-  let state = 2166136261;
-  for (let i = 0; i < seedText.length; i++) {
-    state ^= seedText.charCodeAt(i);
-    state = Math.imul(state, 16777619);
-  }
-  return () => {
-    state += 0x6d2b79f5;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export function computeHotPotatoProbabilities(items: PoolItem[]): {
@@ -109,50 +93,16 @@ export function pickWeightedHotPotatoItem(
   return items[items.length - 1];
 }
 
-export function sampleHotPotatoSeats(
-  items: PoolItem[],
-  maxSeats = MAX_HOT_POTATO_SEATS,
-  requiredItemId?: string,
-  rng: () => number = secureRandomUnit
-): HotPotatoSeat[] {
+export function buildHotPotatoSeats(items: PoolItem[]): HotPotatoSeat[] {
   const { probabilitiesByItemId } = computeHotPotatoProbabilities(items);
-  const targetCount = Math.min(items.length, maxSeats);
-  const indexById = new Map<string, number>();
-  items.forEach((item, index) => indexById.set(item.id, index));
+  const count = Math.max(1, items.length);
 
-  let selected: PoolItem[];
-  if (items.length <= targetCount) {
-    selected = [...items];
-  } else {
-    const remaining = [...items];
-    const picked: PoolItem[] = [];
-
-    if (requiredItemId) {
-      const reqIdx = remaining.findIndex((item) => item.id === requiredItemId);
-      if (reqIdx >= 0) {
-        picked.push(remaining.splice(reqIdx, 1)[0]);
-      }
-    }
-
-    while (picked.length < targetCount && remaining.length > 0) {
-      const next = pickWeightedHotPotatoItem(remaining, rng);
-      const nextIdx = remaining.findIndex((item) => item.id === next.id);
-      if (nextIdx >= 0) {
-        picked.push(remaining.splice(nextIdx, 1)[0]);
-      }
-    }
-
-    selected = picked.sort(
-      (a, b) => (indexById.get(a.id) ?? 0) - (indexById.get(b.id) ?? 0)
-    );
-  }
-
-  return selected.map((item, seatIndex) => ({
+  return items.map((item, seatIndex) => ({
     seatIndex,
     item,
     weight: getHotPotatoWeight(item),
     probability: probabilitiesByItemId[item.id] ?? 0,
-    angleDeg: -90 + (360 / selected.length) * seatIndex,
+    angleDeg: -90 + (360 / count) * seatIndex,
   }));
 }
 
@@ -162,14 +112,10 @@ export function runHotPotato(
   rng: () => number = secureRandomUnit
 ): ModePickResult {
   if (pool.items.length < 2) {
-    throw new Error(
-      `Hot Potato requires at least 2 items in pool "${pool.name}".`
-    );
+    throw new Error(`Hot Potato requires at least 2 items in pool "${pool.name}".`);
   }
 
-  const { totalWeight, probabilitiesByItemId } = computeHotPotatoProbabilities(
-    pool.items
-  );
+  const { totalWeight, probabilitiesByItemId } = computeHotPotatoProbabilities(pool.items);
   const victim = pickWeightedHotPotatoItem(pool.items, rng);
 
   return {
@@ -188,17 +134,10 @@ export function createHotPotatoPlan(
 ): HotPotatoPlan {
   const result = runHotPotato(pool, undefined, rng);
   const victim = result.selectedItems[0];
-  const seats = sampleHotPotatoSeats(
-    pool.items,
-    MAX_HOT_POTATO_SEATS,
-    victim.id,
-    rng
-  );
-  const targetSeatIndex = seats.findIndex((seat) => seat.item.id === victim.id);
-  const totalPasses = Math.max(14, Math.min(22, seats.length * 2 + 6));
-  const startSeatIndex = Math.floor(
-    Math.min(0.999999, Math.max(0, rng())) * seats.length
-  );
+  const seats = buildHotPotatoSeats(pool.items);
+  const targetSeatIndex = Math.max(0, seats.findIndex((seat) => seat.item.id === victim.id));
+  const totalPasses = Math.max(14, Math.min(26, seats.length + 8));
+  const startSeatIndex = Math.floor(Math.min(0.999999, Math.max(0, rng())) * seats.length);
 
   const passes: HotPotatoPassStep[] = [];
   let currentSeat = startSeatIndex;
@@ -234,11 +173,5 @@ export function createHotPotatoPlan(
     });
   }
 
-  return {
-    result,
-    seats,
-    targetSeatIndex,
-    passes,
-    wasSampled: pool.items.length > MAX_HOT_POTATO_SEATS,
-  };
+  return { result, seats, targetSeatIndex, passes };
 }

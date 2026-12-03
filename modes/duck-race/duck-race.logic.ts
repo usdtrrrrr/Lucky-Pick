@@ -1,7 +1,7 @@
+// modes/duck-race/duck-race.logic.ts — Core weighted draw, all-item lane builder, and dense lane layout math
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
 
 export const DUCK_RACE_MODE_ID = "duck-race";
-export const MAX_DUCK_LANES = 12;
 export const SLOW_MOTION_START_PROGRESS = 0.8;
 
 export const RACE_CHECKPOINTS: readonly number[] = [
@@ -51,7 +51,6 @@ export interface DuckRacePlan {
   leadChangesCount: number;
   runnerUpItem: PoolItem;
   finishGapSeconds: number;
-  wasSampled: boolean;
 }
 
 export interface RaceFrameSnapshot {
@@ -60,6 +59,15 @@ export interface RaceFrameSnapshot {
   leaderId: string;
   activeCommentary: RaceCommentaryEvent;
   isSlowMotion: boolean;
+}
+
+export interface DenseDuckLaneLayout {
+  laneHeight: number;
+  gap: number;
+  totalHeight: number;
+  duckHeight: number;
+  duckWidth: number;
+  fitsStage: boolean;
 }
 
 export function getDuckItemWeight(item: PoolItem): number {
@@ -87,21 +95,6 @@ export function secureRandomUnit(): number {
 
 export function clampUnit(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
-}
-
-export function createDeterministicRng(seedText: string): () => number {
-  let state = 2166136261;
-  for (let i = 0; i < seedText.length; i++) {
-    state ^= seedText.charCodeAt(i);
-    state = Math.imul(state, 16777619);
-  }
-  return () => {
-    state += 0x6d2b79f5;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export function computeDuckRaceProbabilities(items: PoolItem[]): {
@@ -148,51 +141,48 @@ export function pickWeightedDuckItem(
   return items[items.length - 1];
 }
 
-export function sampleDuckRaceLanes(
-  items: PoolItem[],
-  maxLanes = MAX_DUCK_LANES,
-  requiredItemId?: string,
-  rng: () => number = secureRandomUnit
-): DuckLane[] {
+export function buildDuckRaceLanes(items: PoolItem[]): DuckLane[] {
   const { probabilitiesByItemId } = computeDuckRaceProbabilities(items);
-  const targetCount = Math.min(items.length, maxLanes);
-  const indexById = new Map<string, number>();
-  items.forEach((item, index) => indexById.set(item.id, index));
-
-  let selected: PoolItem[];
-  if (items.length <= targetCount) {
-    selected = [...items];
-  } else {
-    const remaining = [...items];
-    const picked: PoolItem[] = [];
-
-    if (requiredItemId) {
-      const reqIdx = remaining.findIndex((item) => item.id === requiredItemId);
-      if (reqIdx >= 0) {
-        picked.push(remaining.splice(reqIdx, 1)[0]);
-      }
-    }
-
-    while (picked.length < targetCount && remaining.length > 0) {
-      const next = pickWeightedDuckItem(remaining, rng);
-      const nextIdx = remaining.findIndex((item) => item.id === next.id);
-      if (nextIdx >= 0) {
-        picked.push(remaining.splice(nextIdx, 1)[0]);
-      }
-    }
-
-    selected = picked.sort(
-      (a, b) => (indexById.get(a.id) ?? 0) - (indexById.get(b.id) ?? 0)
-    );
-  }
-
-  return selected.map((item, idx) => ({
+  return items.map((item, idx) => ({
     laneNumber: idx + 1,
     item,
     weight: getDuckItemWeight(item),
     probability: probabilitiesByItemId[item.id] ?? 0,
     accentHex: DUCK_COLORS[idx % DUCK_COLORS.length],
   }));
+}
+
+export function computeDenseDuckLaneLayout(
+  laneCount: number,
+  stageHeight: number
+): DenseDuckLaneLayout {
+  const safeCount = Math.max(1, Math.floor(laneCount));
+  const safeHeight = Math.max(1, Math.floor(stageHeight));
+  const preferredGap = safeCount > 36 ? 1 : safeCount > 20 ? 2 : 3;
+
+  let gap = preferredGap;
+  let avail = safeHeight - gap * (safeCount - 1);
+  if (avail < safeCount * 4) {
+    gap = safeHeight >= safeCount * 5 ? 1 : 0;
+    avail = safeHeight - gap * (safeCount - 1);
+  }
+
+  const laneHeight = Math.max(1, Math.min(28, Math.floor(avail / safeCount)));
+  const totalHeight = safeCount * laneHeight + (safeCount - 1) * gap;
+  const duckHeight = Math.max(
+    4,
+    Math.min(20, Math.min(laneHeight, Math.floor(laneHeight * 0.9)))
+  );
+  const duckWidth = Math.max(6, Math.round(duckHeight * 1.32));
+
+  return {
+    laneHeight,
+    gap,
+    totalHeight,
+    duckHeight,
+    duckWidth,
+    fitsStage: totalHeight <= safeHeight,
+  };
 }
 
 export function runDuckRace(

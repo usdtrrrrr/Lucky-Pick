@@ -155,6 +155,13 @@ export function resolveSliceAtRotation(
   return match ?? slices[slices.length - 1];
 }
 
+export function getSliceIndexAtPointer(
+  slices: WheelSlice[],
+  rotationDegrees: number
+): number {
+  return resolveSliceAtRotation(slices, rotationDegrees)?.index ?? -1;
+}
+
 export function createSpinPlan(
   pool: Pool,
   currentRotation: number = 0,

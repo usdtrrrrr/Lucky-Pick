@@ -1,7 +1,7 @@
+// modes/plinko/plinko.logic.ts — Pure weighted slot builder and crypto draw logic for Plinko
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
 
 export const PLINKO_MODE_ID = "plinko";
-export const MAX_PLINKO_SLOTS = 12;
 export const PLINKO_PEG_ROWS = 8;
 
 export const PLINKO_COLORS: readonly string[] = [
@@ -31,6 +31,15 @@ export interface PlinkoSlot {
   accentHex: string;
 }
 
+export interface PlinkoGeometry {
+  ballRadius: number;
+  pegRadius: number;
+  dividerHalfW: number;
+  pegRows: number;
+  pegColsBase: number;
+  minSlotWidthWorld: number;
+}
+
 export interface PlinkoPeg {
   key: string;
   row: number;
@@ -58,13 +67,13 @@ export interface PlinkoPhysicsFrame {
 export interface PlinkoDropPlan {
   result: ModePickResult;
   slots: PlinkoSlot[];
+  geometry: PlinkoGeometry;
   winningSlotIndex: number;
   pegs: PlinkoPeg[];
   frames: PlinkoPhysicsFrame[];
   frameStepMs: number;
   candidatesTried: number;
   usedSteeringFallback: boolean;
-  wasSampled: boolean;
 }
 
 export function getPlinkoItemWeight(item: PoolItem): number {
@@ -88,21 +97,6 @@ export function secureRandomUnit(): number {
     return buffer[0] / 4294967296;
   }
   return Math.random();
-}
-
-export function createDeterministicRng(seedText: string): () => number {
-  let state = 2166136261;
-  for (let i = 0; i < seedText.length; i++) {
-    state ^= seedText.charCodeAt(i);
-    state = Math.imul(state, 16777619);
-  }
-  return () => {
-    state += 0x6d2b79f5;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export function computePlinkoProbabilities(items: PoolItem[]): {
@@ -149,56 +143,20 @@ export function pickWeightedPlinkoItem(
   return items[items.length - 1];
 }
 
-export function samplePlinkoSlots(
-  items: PoolItem[],
-  maxSlots = MAX_PLINKO_SLOTS,
-  requiredItemId?: string,
-  rng: () => number = secureRandomUnit
-): PlinkoSlot[] {
+export function buildPlinkoSlots(items: PoolItem[]): PlinkoSlot[] {
   const { probabilitiesByItemId } = computePlinkoProbabilities(items);
-  const targetCount = Math.min(items.length, maxSlots);
-  const indexById = new Map<string, number>();
-  items.forEach((item, index) => indexById.set(item.id, index));
-
-  let selected: PoolItem[];
-  if (items.length <= targetCount) {
-    selected = [...items];
-  } else {
-    const remaining = [...items];
-    const picked: PoolItem[] = [];
-
-    if (requiredItemId) {
-      const reqIdx = remaining.findIndex((item) => item.id === requiredItemId);
-      if (reqIdx >= 0) {
-        picked.push(remaining.splice(reqIdx, 1)[0]);
-      }
-    }
-
-    while (picked.length < targetCount && remaining.length > 0) {
-      const next = pickWeightedPlinkoItem(remaining, rng);
-      const nextIdx = remaining.findIndex((item) => item.id === next.id);
-      if (nextIdx >= 0) {
-        picked.push(remaining.splice(nextIdx, 1)[0]);
-      }
-    }
-
-    selected = picked.sort(
-      (a, b) => (indexById.get(a.id) ?? 0) - (indexById.get(b.id) ?? 0)
-    );
-  }
-
-  const activeWeightSum = selected.reduce(
+  const totalWeight = items.reduce(
     (sum, item) => sum + getPlinkoItemWeight(item),
     0
   );
   let cursorX = 0;
 
-  return selected.map((item, slotIndex) => {
+  return items.map((item, slotIndex) => {
     const weight = getPlinkoItemWeight(item);
-    const widthFraction = activeWeightSum > 0 ? weight / activeWeightSum : 0;
+    const widthFraction = totalWeight > 0 ? weight / totalWeight : 0;
     const startX = cursorX;
     const endX =
-      slotIndex === selected.length - 1 ? 1 : cursorX + widthFraction;
+      slotIndex === items.length - 1 ? 1 : cursorX + widthFraction;
     cursorX = endX;
 
     return {
@@ -213,6 +171,39 @@ export function samplePlinkoSlots(
       accentHex: PLINKO_COLORS[slotIndex % PLINKO_COLORS.length],
     };
   });
+}
+
+export function computePlinkoGeometry(
+  slots: PlinkoSlot[],
+  worldW = 640
+): PlinkoGeometry {
+  const count = Math.max(2, slots.length);
+  const minSlotWidthWorld = slots.reduce(
+    (minW, s) => Math.min(minW, (s.endX - s.startX) * worldW),
+    worldW
+  );
+
+  const clampVal = (v: number, lo: number, hi: number) =>
+    Math.min(Math.max(v, lo), hi);
+  const dividerHalfW = clampVal(minSlotWidthWorld * 0.05, 0.25, 1.5);
+  const clearSlotWidth = Math.max(2.4, minSlotWidthWorld - dividerHalfW * 2);
+  const fitRadius = clearSlotWidth * 0.36;
+  const countScaledRadius = clampVal(9.4 - Math.max(0, count - 10) * 0.11, 3.2, 9);
+  const ballRadius = clampVal(Math.min(countScaledRadius, fitRadius), 1.4, 9);
+  const pegRadius = clampVal(ballRadius * 0.5, 1.3, 4.5);
+  const pegRows = count > 24 ? 9 : PLINKO_PEG_ROWS;
+  const minGap = ballRadius * 2 + pegRadius * 2 + Math.max(4.5, ballRadius * 1.15);
+  const maxSafeCols = Math.max(6, Math.floor((worldW * 0.92) / minGap) + 1);
+  const desiredCols = clampVal(Math.round(8 + Math.sqrt(count) * 1.4), 9, 18);
+
+  return {
+    ballRadius,
+    pegRadius,
+    dividerHalfW,
+    pegRows,
+    pegColsBase: Math.min(desiredCols, maxSafeCols),
+    minSlotWidthWorld,
+  };
 }
 
 export function runPlinko(
