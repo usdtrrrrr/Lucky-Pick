@@ -15,6 +15,8 @@ import { useSlotMachine } from "./useSlotMachine";
 export function SlotMachineView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -42,6 +44,8 @@ export function SlotMachineView({
   } = useSlotMachine({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
   });
 
@@ -220,6 +224,7 @@ export function SlotMachineView({
         probabilitiesByItemId={probabilitiesByItemId}
         isRevealed={phase === "revealed"}
         winningItemId={winningItem?.id ?? null}
+        densityTier={densityTier}
       />
     </div>
   );

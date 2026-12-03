@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   computeHotPotatoProbabilities,
   createDeterministicRng,
@@ -39,6 +40,7 @@ const EXPLOSION_HOLD_MS = 720;
 export function useHotPotato({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UseHotPotatoOptions): UseHotPotatoResult {
@@ -143,6 +145,8 @@ export function useHotPotato({
 
     advanceStep();
   }, [clearTimer, isRecording, onPickComplete, phase, pool, prefersReducedMotion]);
+
+  useAutoRunTrigger(autoRunToken, startRound);
 
   const seats = activePlan?.seats ?? previewSeats;
 

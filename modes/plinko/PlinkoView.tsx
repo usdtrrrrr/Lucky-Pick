@@ -15,6 +15,8 @@ import { usePlinko } from "./usePlinko";
 export function PlinkoView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -44,6 +46,8 @@ export function PlinkoView({
   } = usePlinko({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -179,6 +183,7 @@ export function PlinkoView({
         isLanded={phase === "landed"}
         winningItemId={winningItem?.id ?? null}
         wasSampled={wasSampled}
+        densityTier={densityTier}
       />
     </div>
   );

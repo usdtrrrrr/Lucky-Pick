@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   computeGiftBoxProbabilities,
   createSealedGiftBoxes,
@@ -13,6 +14,12 @@ import {
 } from "./gift-box.logic";
 
 export type GiftBoxPhase = "ready" | "shaking" | "opening" | "opened";
+
+function pickRandomBoxIndex(length: number): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] % length;
+}
 
 export interface UseGiftBoxResult {
   boxes: GiftBoxSlot[];
@@ -33,6 +40,7 @@ export interface UseGiftBoxResult {
 export function useGiftBox({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps): UseGiftBoxResult {
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -62,24 +70,19 @@ export function useGiftBox({
     };
   }, []);
 
-  const handleSelectBox = useCallback(
-    (slotId: string) => {
-      if (pool.items.length < 2 || phase !== "ready" || isRecording) {
-        return;
-      }
-
+  const openTargetBox = useCallback(
+    (slotId: string, targetBoxes: GiftBoxSlot[], targetRound: number) => {
       const result = runGiftBox(pool);
       const winner = result.selectedItems[0];
-      if (!winner) {
-        return;
-      }
+      if (!winner) return;
 
+      setLastResult(null);
       setActiveSlotId(slotId);
 
       if (prefersReducedMotion) {
         pendingRef.current = null;
-        setBoxes((current) =>
-          current.map((box) =>
+        setBoxes(
+          targetBoxes.map((box) =>
             box.slotId === slotId
               ? { ...box, state: "opened", revealedItem: winner }
               : box
@@ -91,13 +94,9 @@ export function useGiftBox({
         return;
       }
 
-      pendingRef.current = {
-        round: activeRoundRef.current,
-        slotId,
-        result,
-      };
-      setBoxes((current) =>
-        current.map((box) =>
+      pendingRef.current = { round: targetRound, slotId, result };
+      setBoxes(
+        targetBoxes.map((box) =>
           box.slotId === slotId
             ? { ...box, state: "shaking", revealedItem: winner }
             : box
@@ -105,32 +104,67 @@ export function useGiftBox({
       );
       setPhase("shaking");
     },
-    [isRecording, onPickComplete, phase, pool, prefersReducedMotion]
+    [onPickComplete, pool, prefersReducedMotion]
   );
 
-  const handleShakeComplete = useCallback(
-    (slotId: string, boxRound: number) => {
-      const pending = pendingRef.current;
-      if (
-        !pending ||
-        pending.round !== activeRoundRef.current ||
-        pending.round !== boxRound ||
-        pending.slotId !== slotId
-      ) {
-        return;
-      }
-
-      setBoxes((current) =>
-        current.map((box) =>
-          box.slotId === slotId && box.state === "shaking"
-            ? { ...box, state: "opening" }
-            : box
-        )
-      );
-      setPhase("opening");
+  const handleSelectBox = useCallback(
+    (slotId: string) => {
+      if (pool.items.length < 2 || phase !== "ready" || isRecording) return;
+      openTargetBox(slotId, boxes, activeRoundRef.current);
     },
-    []
+    [boxes, isRecording, openTargetBox, phase, pool.items.length]
   );
+
+  const handleAutoOpenBox = useCallback(() => {
+    if (
+      pool.items.length < 2 ||
+      phase === "shaking" ||
+      phase === "opening" ||
+      isRecording
+    ) {
+      return;
+    }
+
+    const needsFreshBoxes =
+      phase !== "ready" || boxes.length !== Math.min(pool.items.length, boxes.length);
+    const nextRound = needsFreshBoxes
+      ? activeRoundRef.current + 1
+      : activeRoundRef.current;
+    const targetBoxes = needsFreshBoxes
+      ? createSealedGiftBoxes(pool.items, nextRound)
+      : boxes;
+    if (targetBoxes.length === 0) return;
+
+    if (needsFreshBoxes) {
+      activeRoundRef.current = nextRound;
+      setRound(nextRound);
+    }
+    const chosenBox = targetBoxes[pickRandomBoxIndex(targetBoxes.length)];
+    openTargetBox(chosenBox.slotId, targetBoxes, nextRound);
+  }, [boxes, isRecording, openTargetBox, phase, pool.items]);
+
+  useAutoRunTrigger(autoRunToken, handleAutoOpenBox);
+
+  const handleShakeComplete = useCallback((slotId: string, boxRound: number) => {
+    const pending = pendingRef.current;
+    if (
+      !pending ||
+      pending.round !== activeRoundRef.current ||
+      pending.round !== boxRound ||
+      pending.slotId !== slotId
+    ) {
+      return;
+    }
+
+    setBoxes((current) =>
+      current.map((box) =>
+        box.slotId === slotId && box.state === "shaking"
+          ? { ...box, state: "opening" }
+          : box
+      )
+    );
+    setPhase("opening");
+  }, []);
 
   const handleRevealComplete = useCallback(
     (slotId: string, boxRound: number) => {
@@ -160,9 +194,7 @@ export function useGiftBox({
   );
 
   const handleResetBoxes = useCallback(() => {
-    if (pool.items.length < 2 || isRecording) {
-      return;
-    }
+    if (pool.items.length < 2 || isRecording) return;
 
     pendingRef.current = null;
     const nextRound = activeRoundRef.current + 1;

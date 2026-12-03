@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult, PoolItem } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   computeDuckRaceProbabilities,
   createDeterministicRng,
@@ -56,6 +57,7 @@ export interface UseDuckRaceResult {
 export function useDuckRace({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UseDuckRaceOptions): UseDuckRaceResult {
@@ -196,16 +198,9 @@ export function useDuckRace({
         }
       }, delay);
     }
-  }, [
-    beginRaceAnimation,
-    clearTimers,
-    isRecording,
-    onPickComplete,
-    phase,
-    pool,
-    prefersReducedMotion,
-    scheduleTimeout,
-  ]);
+  }, [beginRaceAnimation, clearTimers, isRecording, onPickComplete, phase, pool, prefersReducedMotion, scheduleTimeout]);
+
+  useAutoRunTrigger(autoRunToken, startRace);
 
   const lanes = activePlan?.lanes ?? previewLanes;
   const frameSnapshot = useMemo(() => {

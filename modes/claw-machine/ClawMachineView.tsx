@@ -15,6 +15,8 @@ import { useClawMachine } from "./useClawMachine";
 export function ClawMachineView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -43,6 +45,8 @@ export function ClawMachineView({
   } = useClawMachine({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -184,6 +188,7 @@ export function ClawMachineView({
         isWon={phase === "won"}
         winningItemId={winningItem?.id ?? null}
         wasSampled={wasSampled}
+        densityTier={densityTier}
       />
     </div>
   );

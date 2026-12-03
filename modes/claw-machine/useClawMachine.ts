@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   CHUTE_X_PERCENT,
   computeClawProbabilities,
@@ -48,6 +49,7 @@ export interface UseClawMachineResult {
 export function useClawMachine({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UseClawMachineOptions): UseClawMachineResult {
@@ -200,6 +202,8 @@ export function useClawMachine({
       void onPickComplete(plan.result);
     }, 3020, runId);
   }, [clearTimers, isRecording, onPickComplete, phase, pool, prefersReducedMotion, schedule]);
+
+  useAutoRunTrigger(autoRunToken, startGrab);
 
   const capsules = activePlan?.capsules ?? previewCapsules;
 

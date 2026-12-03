@@ -20,6 +20,8 @@ import { useCoinDice } from "./useCoinDice";
 export function CoinDiceView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -49,6 +51,8 @@ export function CoinDiceView({
   } = useCoinDice({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -218,6 +222,7 @@ export function CoinDiceView({
         probabilitiesByItemId={probabilitiesByItemId}
         isSettled={phase === "settled"}
         winningItemId={winningItem?.id ?? null}
+        densityTier={densityTier}
       />
     </div>
   );

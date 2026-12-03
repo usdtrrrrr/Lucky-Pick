@@ -14,5 +14,8 @@ export type {
   UsePoolsResult,
 } from "./usePools";
 
+export { useElementSize } from "./useElementSize";
+export type { ElementSize, UseElementSizeResult } from "./useElementSize";
+
 export { useTheme } from "./useTheme";
 export type { ThemeMode, UseThemeResult } from "./useTheme";

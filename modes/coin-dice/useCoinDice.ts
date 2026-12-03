@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   buildCoinDiceFaces,
   computeCoinDiceProbabilities,
@@ -40,6 +41,7 @@ export interface UseCoinDiceResult {
 export function useCoinDice({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UseCoinDiceOptions): UseCoinDiceResult {
@@ -156,6 +158,8 @@ export function useCoinDice({
     rotateX,
     rotateY,
   ]);
+
+  useAutoRunTrigger(autoRunToken, toss);
 
   return {
     isSupported,

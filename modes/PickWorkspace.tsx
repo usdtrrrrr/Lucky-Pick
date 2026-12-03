@@ -4,6 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PickResultModal } from "@/components";
+import { getDensityTier } from "@/lib/pick/density";
 import type { ModePickResult } from "@/types";
 import type { ModeModule } from "./mode-module.interface";
 import { PickHistoryDrawer } from "./PickHistoryDrawer";
@@ -55,6 +56,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
     usePresentMode();
   const ActiveModeComponent = activeMode?.Component ?? null;
   const canPresent = Boolean(activePool && hasEnoughItems && ActiveModeComponent);
+  const densityTier = getDensityTier(activePool?.items.length ?? 0);
 
   const clearPendingModalTimer = useCallback(() => {
     if (modalTimerRef.current !== null) {
@@ -113,16 +115,17 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex flex-1 flex-col gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
         <PickWorkspaceHeader
           poolsCount={pools.length}
           modesCount={enabledModes.length}
+          densityTier={activePool ? densityTier : undefined}
         />
 
         {combinedError ? (
           <div
             role="alert"
-            className="flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+            className="flex shrink-0 items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{combinedError}</span>
@@ -132,7 +135,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
         {poolsLoading ? (
           <PickWorkspaceSkeleton />
         ) : (
-          <div className="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
             {!isPresenting ? (
               <PickTopBar
                 pools={pools}
@@ -169,7 +172,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
               className={
                 isPresenting
                   ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-zinc-50 p-4 sm:p-8 dark:bg-zinc-950"
-                  : "flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900"
+                  : "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-white dark:bg-zinc-900"
               }
             >
               {isPresenting ? (
@@ -192,13 +195,14 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                   className={
                     isPresenting
-                      ? "mx-auto w-full max-w-6xl flex-1 overflow-hidden rounded-xl border border-zinc-200 bg-white text-base sm:text-lg [&_.text-2xl]:sm:text-4xl [&_.text-lg]:sm:text-2xl dark:border-zinc-800 dark:bg-zinc-900"
-                      : undefined
+                      ? "mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-base sm:text-lg [&_.text-2xl]:sm:text-4xl [&_.text-lg]:sm:text-2xl dark:border-zinc-800 dark:bg-zinc-900"
+                      : "flex min-h-0 flex-1 flex-col"
                   }
                 >
                   <ActiveModeComponent
                     pool={activePool}
                     isRecording={isRecording}
+                    densityTier={densityTier}
                     autoRunToken={autoRunToken}
                     onPickComplete={handlePickComplete}
                   />

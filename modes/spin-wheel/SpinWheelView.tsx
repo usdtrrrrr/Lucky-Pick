@@ -15,6 +15,7 @@ import { useSpinWheel } from "./useSpinWheel";
 export function SpinWheelView({
   pool,
   isRecording,
+  densityTier,
   autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
@@ -40,6 +41,7 @@ export function SpinWheelView({
   } = useSpinWheel({
     pool,
     isRecording,
+    densityTier,
     autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
@@ -165,6 +167,7 @@ export function SpinWheelView({
         slices={slices}
         isSpinning={isSpinning}
         winningItemId={winningItem?.id ?? null}
+        densityTier={densityTier}
       />
     </div>
   );

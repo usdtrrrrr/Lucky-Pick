@@ -15,6 +15,8 @@ import { useDuckRace } from "./useDuckRace";
 export function DuckRaceView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -49,6 +51,8 @@ export function DuckRaceView({
   } = useDuckRace({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -203,6 +207,7 @@ export function DuckRaceView({
         isFinished={phase === "finished"}
         winningItemId={winningItemId}
         wasSampled={wasSampled}
+        densityTier={densityTier}
       />
     </div>
   );

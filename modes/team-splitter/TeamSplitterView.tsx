@@ -15,6 +15,8 @@ const TEAM_COUNTS = [2, 3, 4, 5, 6, 7, 8] as const;
 export function TeamSplitterView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -40,6 +42,8 @@ export function TeamSplitterView({
   } = useTeamSplitter({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -87,7 +91,12 @@ export function TeamSplitterView({
         </button>
       </div>
 
-      <div className="flex flex-col gap-5 border-b border-zinc-200 bg-zinc-50/70 px-5 py-6 dark:border-zinc-800 dark:bg-zinc-950/40">
+      <div
+        data-density={densityTier}
+        className={`flex flex-col border-b border-zinc-200 bg-zinc-50/70 px-5 dark:border-zinc-800 dark:bg-zinc-950/40 ${
+          densityTier === "dense" ? "gap-3.5 py-4" : "gap-5 py-6"
+        }`}
+      >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">

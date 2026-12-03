@@ -13,6 +13,7 @@ import { WeightedDrawResultStage } from "./WeightedDrawResultStage";
 export function WeightedDrawView({
   pool,
   isRecording,
+  densityTier,
   autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
@@ -42,6 +43,7 @@ export function WeightedDrawView({
   } = useWeightedDraw({
     pool,
     isRecording,
+    densityTier,
     autoRunToken,
     onPickComplete: handlePickComplete,
   });
@@ -131,6 +133,7 @@ export function WeightedDrawView({
         items={pool.items}
         probabilitiesByItemId={probabilitiesByItemId}
         selectedIds={selectedIds}
+        densityTier={densityTier}
       />
     </div>
   );

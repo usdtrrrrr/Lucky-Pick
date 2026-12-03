@@ -2,6 +2,8 @@ export type ModeId = string;
 
 export type PoolKind = "list" | "range";
 
+export type DensityTier = "comfortable" | "compact" | "dense";
+
 export interface RangePoolConfig {
   min: number;
   max: number;

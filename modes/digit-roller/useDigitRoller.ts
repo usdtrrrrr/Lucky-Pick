@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult, PoolItem } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   createDigitRollPlan,
   getIdleSlotCount,
@@ -38,6 +39,7 @@ export interface UseDigitRollerResult {
 export function useDigitRoller({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UseDigitRollerOptions): UseDigitRollerResult {
@@ -198,6 +200,8 @@ export function useDigitRoller({
     recordDrawnId,
     remainingItems,
   ]);
+
+  useAutoRunTrigger(autoRunToken, roll);
 
   return {
     isEligible,

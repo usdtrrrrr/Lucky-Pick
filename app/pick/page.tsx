@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PickPage() {
   return (
-    <AppShell>
+    <AppShell viewportLocked>
       <PickWorkspace />
     </AppShell>
   );

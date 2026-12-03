@@ -3,26 +3,31 @@
 import { ArrowRight, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import { SoundToggle } from "@/components";
+import { getDensityTierLabel } from "@/lib/pick/density";
+import type { DensityTier } from "@/types";
 
 export function PickWorkspaceHeader({
   poolsCount,
   modesCount,
+  densityTier,
 }: {
   poolsCount: number;
   modesCount: number;
+  densityTier?: DensityTier;
 }) {
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 text-balance dark:text-zinc-50">
+    <div className="flex shrink-0 items-center justify-between gap-3 py-0.5">
+      <div className="flex min-w-0 items-baseline gap-2.5">
+        <h1 className="truncate text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
           Pick Studio
         </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Choose a saved list and pick mode. Every completed pick is stored in
-          pick history.
-        </p>
+        {densityTier ? (
+          <span className="hidden text-xs text-zinc-500 sm:inline dark:text-zinc-400">
+            · {getDensityTierLabel(densityTier)} density
+          </span>
+        ) : null}
       </div>
-      <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+      <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         <span className="font-mono tabular-nums">
           {poolsCount} {poolsCount === 1 ? "list" : "lists"}
         </span>
@@ -54,10 +59,10 @@ export function PresentModeToolbar({ onExit }: { onExit: () => void }) {
 
 export function PickWorkspaceSkeleton() {
   return (
-    <div className="flex min-h-[480px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
         <div className="h-9 w-52 animate-pulse rounded-lg bg-zinc-200/70 dark:bg-zinc-800" />
-        <div className="h-9 flex-1 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
+        <div className="h-9 w-40 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
       </div>
       <div className="space-y-4 p-5">
         <div className="h-7 w-52 animate-pulse rounded bg-zinc-200/70 dark:bg-zinc-800" />

@@ -11,6 +11,7 @@ export type {
 export type {
   CreatePickRecordInput,
   CreatePoolInput,
+  DensityTier,
   ModeDefinition,
   ModeId,
   ModeOptions,

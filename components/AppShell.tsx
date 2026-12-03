@@ -8,6 +8,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 interface AppShellProps {
   children: ReactNode;
+  viewportLocked?: boolean;
 }
 
 const NAV_ITEMS = [
@@ -16,12 +17,19 @@ const NAV_ITEMS = [
   { href: "/pick", label: "Pick" },
 ] as const;
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({
+  children,
+  viewportLocked = false,
+}: AppShellProps) {
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-950 transition-colors duration-150 dark:bg-zinc-950 dark:text-zinc-50">
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
+    <div
+      className={`flex flex-col bg-zinc-50 text-zinc-950 transition-colors duration-150 dark:bg-zinc-950 dark:text-zinc-50 ${
+        viewportLocked ? "h-dvh overflow-hidden" : "min-h-screen"
+      }`}
+    >
+      <header className="sticky top-0 z-30 shrink-0 border-b border-zinc-200 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-6">
           <Link
             href="/"
@@ -69,7 +77,13 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 py-8">
+      <main
+        className={`mx-auto flex w-full max-w-6xl flex-1 flex-col ${
+          viewportLocked
+            ? "min-h-0 overflow-hidden px-4 py-3 sm:px-6"
+            : "px-6 py-8"
+        }`}
+      >
         {children}
       </main>
     </div>

@@ -15,6 +15,8 @@ import { useHotPotato } from "./useHotPotato";
 export function HotPotatoView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
@@ -42,6 +44,8 @@ export function HotPotatoView({
   } = useHotPotato({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -173,6 +177,7 @@ export function HotPotatoView({
         isExploded={phase === "exploded"}
         victimItemId={victimItem?.id ?? null}
         wasSampled={wasSampled}
+        densityTier={densityTier}
       />
     </div>
   );

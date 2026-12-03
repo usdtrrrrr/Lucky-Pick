@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   clampTeamCount,
   createTeamSplitPlan,
@@ -37,6 +38,7 @@ const LAST_CARD_SUSPENSE_MS = 650;
 export function useTeamSplitter({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UseTeamSplitterOptions): UseTeamSplitterResult {
@@ -137,6 +139,8 @@ export function useTeamSplitter({
 
     timerRef.current = setTimeout(dealNext, 160);
   }, [clearTimer, isRecording, onPickComplete, phase, pool, prefersReducedMotion, teamCount]);
+
+  useAutoRunTrigger(autoRunToken, startSplit);
 
   const teams = useMemo<TeamBucket[]>(() => {
     if (!activePlan) {

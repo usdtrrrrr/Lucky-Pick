@@ -13,10 +13,11 @@ import { useDigitRoller } from "./useDigitRoller";
 export function DigitRollerView({
   pool,
   isRecording,
+  densityTier,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerTick, triggerCelebration } = useCelebration();
-
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
       triggerCelebration();
@@ -26,23 +27,14 @@ export function DigitRollerView({
   );
 
   const {
-    isEligible,
-    phase,
-    noRepeats,
-    setNoRepeats,
-    drawnCount,
-    remainingItems,
-    isExhausted,
-    idleSlotCount,
-    activePlan,
-    lockedCount,
-    lastResult,
-    prefersReducedMotion,
-    roll,
-    resetSession,
+    isEligible, phase, noRepeats, setNoRepeats, drawnCount, remainingItems,
+    isExhausted, idleSlotCount, activePlan, lockedCount, lastResult,
+    prefersReducedMotion, roll, resetSession,
   } = useDigitRoller({
     pool,
     isRecording,
+    densityTier,
+    autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
@@ -141,7 +133,12 @@ export function DigitRollerView({
         </button>
       </div>
 
-      <div className="flex flex-col items-center gap-6 border-b border-zinc-200 bg-zinc-50/70 px-5 py-10 dark:border-zinc-800 dark:bg-zinc-950/40">
+      <div
+        data-density={densityTier}
+        className={`flex flex-col items-center gap-6 border-b border-zinc-200 bg-zinc-50/70 px-5 dark:border-zinc-800 dark:bg-zinc-950/40 ${
+          densityTier === "dense" ? "py-7" : "py-10"
+        }`}
+      >
         {isExhausted ? (
           <div className="flex flex-col items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-5 py-4 text-center dark:border-amber-900/60 dark:bg-amber-950/40">
             <p className="text-sm font-medium text-amber-900 dark:text-amber-200">

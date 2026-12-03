@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TickToneOptions } from "@/lib/effects";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   computePlinkoProbabilities,
   createDeterministicRng,
@@ -56,6 +57,7 @@ const TRAIL_MAX_POINTS = 8;
 export function usePlinko({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
   onTick,
 }: UsePlinkoOptions): UsePlinkoResult {
@@ -202,6 +204,8 @@ export function usePlinko({
 
     rafRef.current = window.requestAnimationFrame(step);
   }, [isRecording, onPickComplete, phase, pool, prefersReducedMotion]);
+
+  useAutoRunTrigger(autoRunToken, dropBall);
 
   const slots = activePlan?.slots ?? previewSlots;
 
