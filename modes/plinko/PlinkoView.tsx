@@ -32,7 +32,9 @@ export function PlinkoView({
     slots,
     pegs,
     ballPos,
-    activePegKey,
+    trail,
+    pegEffects,
+    ballSquash,
     isSlowLastBounce,
     wasSampled,
     totalWeight,
@@ -100,7 +102,9 @@ export function PlinkoView({
           slots={slots}
           pegs={pegs}
           ballPos={ballPos}
-          activePegKey={activePegKey}
+          trail={trail}
+          pegEffects={pegEffects}
+          ballSquash={ballSquash}
           winningItemId={winningItem?.id ?? null}
           isLanded={phase === "landed"}
         />

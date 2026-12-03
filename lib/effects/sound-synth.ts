@@ -89,7 +89,15 @@ export function subscribeMutedPreference(onChange: () => void): () => void {
   };
 }
 
-export function playTickTone(muted = readMutedPreference()): void {
+export interface TickToneOptions {
+  pitchScale?: number;
+  volumeScale?: number;
+}
+
+export function playTickTone(
+  muted = readMutedPreference(),
+  options?: TickToneOptions
+): void {
   if (muted) {
     return;
   }
@@ -99,16 +107,18 @@ export function playTickTone(muted = readMutedPreference()): void {
   }
 
   try {
+    const pitchScale = Math.min(Math.max(options?.pitchScale ?? 1, 0.5), 2.2);
+    const volumeScale = Math.min(Math.max(options?.volumeScale ?? 1, 0.15), 1.6);
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(920, now);
-    osc.frequency.exponentialRampToValueAtTime(380, now + 0.032);
+    osc.frequency.setValueAtTime(920 * pitchScale, now);
+    osc.frequency.exponentialRampToValueAtTime(380 * pitchScale, now + 0.032);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.004);
+    gain.gain.linearRampToValueAtTime(0.08 * volumeScale, now + 0.004);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.036);
 
     osc.connect(gain);

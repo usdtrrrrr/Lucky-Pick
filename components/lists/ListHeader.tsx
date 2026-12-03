@@ -108,9 +108,16 @@ export function ListHeader({
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
-            <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-              {pool.name}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                {pool.name}
+              </h2>
+              {pool.kind === "range" ? (
+                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 whitespace-nowrap shrink-0 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  Range
+                </span>
+              ) : null}
+            </div>
             {pool.description ? (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 {pool.description}
@@ -119,12 +126,24 @@ export function ListHeader({
             <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
               <span className="font-mono tabular-nums">
                 {pool.items.length}{" "}
-                {pool.items.length === 1 ? "item" : "items"}
+                {pool.kind === "range"
+                  ? pool.items.length === 1
+                    ? "number"
+                    : "numbers"
+                  : pool.items.length === 1
+                    ? "item"
+                    : "items"}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
-                Total weight {formatWeight(totalWeight)}
-              </span>
+              {pool.kind === "range" && pool.range ? (
+                <span className="font-mono tabular-nums">
+                  {pool.range.min} to {pool.range.max} (step {pool.range.step})
+                </span>
+              ) : (
+                <span className="font-mono tabular-nums">
+                  Total weight {formatWeight(totalWeight)}
+                </span>
+              )}
             </div>
           </div>
 

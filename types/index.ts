@@ -18,5 +18,7 @@ export type {
   PickRecord,
   Pool,
   PoolItem,
+  PoolKind,
+  RangePoolConfig,
   UpdatePoolInput,
 } from "./domain";

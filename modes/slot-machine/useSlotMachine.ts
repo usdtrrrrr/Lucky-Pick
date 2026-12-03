@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   buildInitialReels,
   computeSlotMachineProbabilities,
@@ -31,6 +32,7 @@ export interface UseSlotMachineResult {
 export function useSlotMachine({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps): UseSlotMachineResult {
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -134,6 +136,8 @@ export function useSlotMachine({
     setSettledReels([false, false, false]);
     setPhase("spinning");
   }, [isRecording, onPickComplete, phase, pool, prefersReducedMotion, reels]);
+
+  useAutoRunTrigger(autoRunToken, handlePullLever);
 
   return {
     spinRound,

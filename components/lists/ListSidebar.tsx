@@ -1,16 +1,22 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Hash, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type FormEvent, useState } from "react";
-import type { Pool } from "@/types";
+import type { Pool, RangePoolConfig } from "@/types";
 import { ListSidebarItem } from "./ListSidebarItem";
+import { NewRangeForm } from "./NewRangeForm";
 
 interface ListSidebarProps {
   pools: Pool[];
   selectedPoolId: string | null;
   onSelect: (id: string) => void;
   onCreate: (name: string, description?: string) => Promise<Pool | null>;
+  onCreateRange: (
+    name: string,
+    range: RangePoolConfig,
+    description?: string
+  ) => Promise<Pool | null>;
   onRename: (id: string, name: string) => Promise<Pool | null>;
   onDelete: (id: string) => Promise<boolean>;
 }
@@ -20,10 +26,11 @@ export function ListSidebar({
   selectedPoolId,
   onSelect,
   onCreate,
+  onCreateRange,
   onRename,
   onDelete,
 }: ListSidebarProps) {
-  const [isCreating, setIsCreating] = useState(false);
+  const [createMode, setCreateMode] = useState<"none" | "list" | "range">("none");
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
@@ -34,27 +41,21 @@ export function ListSidebar({
 
   async function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!newName.trim() || isSubmittingCreate) {
-      return;
-    }
-
+    if (!newName.trim() || isSubmittingCreate) return;
     setIsSubmittingCreate(true);
     const created = await onCreate(newName, newDescription);
     setIsSubmittingCreate(false);
-
     if (created) {
       setNewName("");
       setNewDescription("");
-      setIsCreating(false);
+      setCreateMode("none");
       onSelect(created.id);
     }
   }
 
   async function submitRename(event: FormEvent<HTMLFormElement>, id: string) {
     event.preventDefault();
-    if (!editingName.trim()) {
-      return;
-    }
+    if (!editingName.trim()) return;
     const updated = await onRename(id, editingName);
     if (updated) {
       setEditingId(null);
@@ -64,15 +65,13 @@ export function ListSidebar({
 
   async function handleConfirmDelete(id: string) {
     const deleted = await onDelete(id);
-    if (deleted) {
-      setConfirmDeleteId(null);
-    }
+    if (deleted) setConfirmDeleteId(null);
   }
 
   return (
     <aside className="flex flex-col border-b border-zinc-200 bg-zinc-50/70 lg:border-b-0 lg:border-r dark:border-zinc-800 dark:bg-zinc-900/40">
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3.5 dark:border-zinc-800">
-        <div className="flex items-baseline gap-2 min-w-0">
+      <div className="space-y-2.5 border-b border-zinc-200 px-4 py-3.5 dark:border-zinc-800">
+        <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
             Lists
           </h2>
@@ -81,22 +80,41 @@ export function ListSidebar({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setIsCreating((prev) => !prev);
-            setEditingId(null);
-            setConfirmDeleteId(null);
-          }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>New list</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCreateMode((prev) => (prev === "list" ? "none" : "list"));
+              setEditingId(null);
+              setConfirmDeleteId(null);
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New list</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setCreateMode((prev) => (prev === "range" ? "none" : "range"));
+              setEditingId(null);
+              setConfirmDeleteId(null);
+            }}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
+              createMode === "range"
+                ? "border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-300"
+                : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+            }`}
+          >
+            <Hash className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New number range</span>
+          </button>
+        </div>
       </div>
 
       <AnimatePresence initial={false}>
-        {isCreating ? (
+        {createMode === "list" ? (
           <motion.form
             key="create-list-form"
             initial={{ opacity: 0, y: -6 }}
@@ -119,9 +137,7 @@ export function ListSidebar({
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    setIsCreating(false);
-                  }
+                  if (event.key === "Escape") setCreateMode("none");
                 }}
                 placeholder="e.g. Friday Lunch Spots"
                 autoFocus
@@ -151,7 +167,7 @@ export function ListSidebar({
               <button
                 type="button"
                 onClick={() => {
-                  setIsCreating(false);
+                  setCreateMode("none");
                   setNewName("");
                   setNewDescription("");
                 }}
@@ -168,6 +184,15 @@ export function ListSidebar({
               </button>
             </div>
           </motion.form>
+        ) : createMode === "range" ? (
+          <NewRangeForm
+            onCreateRange={onCreateRange}
+            onCreated={(created) => {
+              setCreateMode("none");
+              onSelect(created.id);
+            }}
+            onCancel={() => setCreateMode("none")}
+          />
         ) : null}
       </AnimatePresence>
 

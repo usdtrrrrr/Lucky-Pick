@@ -1,12 +1,22 @@
 "use client";
 
-import { AlertCircle, ArrowRight } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
-import Link from "next/link";
+import { AlertCircle } from "lucide-react";
+import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PickResultModal } from "@/components";
+import type { ModePickResult } from "@/types";
 import type { ModeModule } from "./mode-module.interface";
-import { PickHistoryPanel } from "./PickHistoryPanel";
-import { PickWorkspaceSidebar } from "./PickWorkspaceSidebar";
+import { PickHistoryDrawer } from "./PickHistoryDrawer";
+import {
+  InsufficientItemsStageState,
+  NoPoolsStageState,
+  PickWorkspaceHeader,
+  PickWorkspaceSkeleton,
+  PresentModeToolbar,
+} from "./PickStageStates";
+import { PickTopBar } from "./PickTopBar";
 import { usePickWorkspaceState } from "./usePickWorkspaceState";
+import { usePresentMode } from "./usePresentMode";
 
 interface PickWorkspaceProps {
   modes?: ModeModule[];
@@ -18,6 +28,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
     poolsLoading,
     enabledModes,
     activePool,
+    excludedCount,
     activeMode,
     records,
     historyLoading,
@@ -29,35 +40,84 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
     selectMode,
     recordPick,
     clearHistory,
+    excludePoolItems,
+    restorePoolExclusions,
+    deleteItemsFromPool,
   } = usePickWorkspaceState(modes);
 
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [modalResult, setModalResult] = useState<ModePickResult | null>(null);
+  const [stageResetKey, setStageResetKey] = useState(0);
+  const [autoRunToken, setAutoRunToken] = useState(0);
+  const modalTimerRef = useRef<number | null>(null);
+  const { stageRef, isPresenting, enterPresent, exitPresent } =
+    usePresentMode();
   const ActiveModeComponent = activeMode?.Component ?? null;
+  const canPresent = Boolean(activePool && hasEnoughItems && ActiveModeComponent);
+
+  const clearPendingModalTimer = useCallback(() => {
+    if (modalTimerRef.current !== null) {
+      window.clearTimeout(modalTimerRef.current);
+      modalTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearPendingModalTimer, [clearPendingModalTimer]);
+
+  const handlePickComplete = useCallback(
+    async (result: ModePickResult) => {
+      await recordPick(result);
+      clearPendingModalTimer();
+      modalTimerRef.current = window.setTimeout(
+        () => {
+          modalTimerRef.current = null;
+          setModalResult(result);
+        },
+        prefersReducedMotion ? 100 : 600
+      );
+    },
+    [clearPendingModalTimer, prefersReducedMotion, recordPick]
+  );
+
+  const handlePickAgain = useCallback(() => {
+    clearPendingModalTimer();
+    setModalResult(null);
+    setAutoRunToken((prev) => prev + 1);
+  }, [clearPendingModalTimer]);
+
+  const handleRemoveAndPickAgain = useCallback(
+    (itemIds: string[]) => {
+      if (activePool && itemIds.length > 0) {
+        excludePoolItems(activePool.id, itemIds);
+      }
+      clearPendingModalTimer();
+      setModalResult(null);
+      setAutoRunToken((prev) => prev + 1);
+    },
+    [activePool, clearPendingModalTimer, excludePoolItems]
+  );
+
+  const handleRemoveFromList = useCallback(
+    async (itemIds: string[]) => {
+      if (!activePool || itemIds.length === 0) return;
+      const removed = await deleteItemsFromPool(activePool.id, itemIds);
+      if (removed) {
+        clearPendingModalTimer();
+        setModalResult(null);
+        setStageResetKey((prev) => prev + 1);
+      }
+    },
+    [activePool, clearPendingModalTimer, deleteItemsFromPool]
+  );
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex flex-1 flex-col gap-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 text-balance dark:text-zinc-50">
-              Pick Studio
-            </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Choose a saved list and pick mode. Every completed pick is stored
-              in pick history.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span className="font-mono tabular-nums">
-              {pools.length} {pools.length === 1 ? "list" : "lists"}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              {enabledModes.length}{" "}
-              {enabledModes.length === 1 ? "mode" : "modes"}
-            </span>
-          </div>
-        </div>
+        <PickWorkspaceHeader
+          poolsCount={pools.length}
+          modesCount={enabledModes.length}
+        />
 
         {combinedError ? (
           <div
@@ -70,98 +130,104 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
         ) : null}
 
         {poolsLoading ? (
-          <div className="grid min-h-[480px] overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[280px_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="space-y-3 border-b border-zinc-200 p-4 lg:border-b-0 lg:border-r dark:border-zinc-800">
-              <div className="h-6 w-28 animate-pulse rounded bg-zinc-200/70 dark:bg-zinc-800" />
-              <div className="h-9 w-full animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/60" />
-              <div className="h-9 w-5/6 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/60" />
-            </div>
-            <div className="space-y-4 p-5">
-              <div className="h-7 w-52 animate-pulse rounded bg-zinc-200/70 dark:bg-zinc-800" />
-              <div className="h-32 w-full animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/50" />
-            </div>
-          </div>
+          <PickWorkspaceSkeleton />
         ) : (
-          <div className="grid min-h-[520px] overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[280px_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-900">
-            <PickWorkspaceSidebar
-              pools={pools}
-              activePool={activePool}
-              enabledModes={enabledModes}
-              activeMode={activeMode}
-              onSelectPool={selectPool}
-              onSelectMode={selectMode}
-            />
+          <div className="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+            {!isPresenting ? (
+              <PickTopBar
+                pools={pools}
+                activePool={activePool}
+                excludedCount={excludedCount}
+                enabledModes={enabledModes}
+                activeMode={activeMode}
+                recordsCount={records.length}
+                isHistoryOpen={isHistoryOpen}
+                canPresent={canPresent}
+                onSelectPool={(poolId) => {
+                  clearPendingModalTimer();
+                  setModalResult(null);
+                  selectPool(poolId);
+                }}
+                onSelectMode={(modeId) => {
+                  clearPendingModalTimer();
+                  setModalResult(null);
+                  selectMode(modeId);
+                }}
+                onRestoreExcluded={() => {
+                  if (activePool) restorePoolExclusions(activePool.id);
+                }}
+                onToggleHistory={() => setIsHistoryOpen((prev) => !prev)}
+                onEnterPresent={() => {
+                  setIsHistoryOpen(false);
+                  void enterPresent();
+                }}
+              />
+            ) : null}
 
-            <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900">
+            <div
+              ref={stageRef}
+              className={
+                isPresenting
+                  ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-zinc-50 p-4 sm:p-8 dark:bg-zinc-950"
+                  : "flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900"
+              }
+            >
+              {isPresenting ? (
+                <PresentModeToolbar onExit={() => void exitPresent()} />
+              ) : null}
+
               {!activePool ? (
-                <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-                  <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                    No lists available yet
-                  </h2>
-                  <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
-                    Create a list and add items in the List Manager before
-                    running a pick.
-                  </p>
-                  <Link
-                    href="/lists"
-                    className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white hover:bg-emerald-700 whitespace-nowrap dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
-                  >
-                    <span>Go to List Manager</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              ) : (
-                <>
-                  {!hasEnoughItems ? (
-                    <div className="flex flex-col items-center justify-center border-b border-zinc-200 px-6 py-16 text-center dark:border-zinc-800">
-                      <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                        &ldquo;{activePool.name}&rdquo; needs more items
-                      </h2>
-                      <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
-                        {activeMode?.name ?? "This mode"} requires at least{" "}
-                        <span className="font-mono tabular-nums">
-                          {minItemsRequired}
-                        </span>{" "}
-                        {minItemsRequired === 1 ? "item" : "items"}. Add items
-                        in the List Manager or switch modes.
-                      </p>
-                      <Link
-                        href="/lists"
-                        className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white hover:bg-emerald-700 whitespace-nowrap dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
-                      >
-                        <span>Edit list</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  ) : ActiveModeComponent && activeMode ? (
-                    <motion.div
-                      key={`${activeMode.id}:${activePool.id}`}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                      <ActiveModeComponent
-                        pool={activePool}
-                        isRecording={isRecording}
-                        onPickComplete={async (result) => {
-                          await recordPick(result);
-                        }}
-                      />
-                    </motion.div>
-                  ) : null}
-
-                  <PickHistoryPanel
-                    key={activePool.id}
+                <NoPoolsStageState />
+              ) : !hasEnoughItems ? (
+                <InsufficientItemsStageState
+                  poolName={activePool.name}
+                  modeName={activeMode?.name ?? "This mode"}
+                  minItemsRequired={minItemsRequired}
+                />
+              ) : ActiveModeComponent && activeMode ? (
+                <motion.div
+                  key={`${activeMode.id}:${activePool.id}:${stageResetKey}`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className={
+                    isPresenting
+                      ? "mx-auto w-full max-w-6xl flex-1 overflow-hidden rounded-xl border border-zinc-200 bg-white text-base sm:text-lg [&_.text-2xl]:sm:text-4xl [&_.text-lg]:sm:text-2xl dark:border-zinc-800 dark:bg-zinc-900"
+                      : undefined
+                  }
+                >
+                  <ActiveModeComponent
                     pool={activePool}
-                    records={records}
-                    isLoading={historyLoading}
-                    onClearHistory={clearHistory}
+                    isRecording={isRecording}
+                    autoRunToken={autoRunToken}
+                    onPickComplete={handlePickComplete}
                   />
-                </>
-              )}
+                </motion.div>
+              ) : null}
+
+              <PickResultModal
+                isOpen={modalResult !== null}
+                result={modalResult}
+                pool={activePool}
+                onClose={() => setModalResult(null)}
+                onPickAgain={handlePickAgain}
+                onRemoveAndPickAgain={handleRemoveAndPickAgain}
+                onRemoveFromList={handleRemoveFromList}
+              />
             </div>
           </div>
         )}
+
+        {!isPresenting ? (
+          <PickHistoryDrawer
+            isOpen={isHistoryOpen}
+            pool={activePool}
+            records={records}
+            isLoading={historyLoading}
+            onClose={() => setIsHistoryOpen(false)}
+            onClearHistory={clearHistory}
+          />
+        ) : null}
       </div>
     </MotionConfig>
   );

@@ -7,3 +7,4 @@ export {
   subscribeMutedPreference,
   writeMutedPreference,
 } from "./sound-synth";
+export type { TickToneOptions } from "./sound-synth";

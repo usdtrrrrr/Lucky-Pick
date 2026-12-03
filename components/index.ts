@@ -1,4 +1,5 @@
 export { AppShell } from "./AppShell";
+export { PickResultModal } from "./pick/PickResultModal";
 export { SoundToggle } from "./SoundToggle";
 export { ThemeToggle } from "./ThemeToggle";
 export {

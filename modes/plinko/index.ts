@@ -26,8 +26,9 @@ export {
 } from "./plinko.logic";
 export type {
   PlinkoDropPlan,
+  PlinkoImpact,
   PlinkoPeg,
-  PlinkoSegment,
+  PlinkoPhysicsFrame,
   PlinkoSlot,
 } from "./plinko.logic";
 export {
@@ -35,3 +36,14 @@ export {
   createPlinkoDropPlan,
   resolvePlinkoSlotAtX,
 } from "./plinko-path";
+export {
+  PLINKO_BALL_RADIUS,
+  PLINKO_DIVIDER_HALF_W,
+  PLINKO_FRAME_MS,
+  PLINKO_PEG_RADIUS,
+  PLINKO_SLOT_FLOOR_Y,
+  PLINKO_SLOT_TOP_Y,
+  PLINKO_WORLD_H,
+  PLINKO_WORLD_W,
+  simulatePlinkoDrop,
+} from "./plinko-physics";

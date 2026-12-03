@@ -14,13 +14,14 @@ import {
   readMutedPreference,
   subscribeMutedPreference,
   writeMutedPreference,
+  type TickToneOptions,
 } from "@/lib/effects";
 
 export interface UseCelebrationResult {
   isMuted: boolean;
   setMuted: (muted: boolean) => void;
   toggleMute: () => void;
-  triggerTick: () => void;
+  triggerTick: (options?: TickToneOptions) => void;
   triggerCelebration: () => void;
 }
 
@@ -51,8 +52,8 @@ export function useCelebration(): UseCelebrationResult {
     writeMutedPreference(!readMutedPreference());
   }, []);
 
-  const triggerTick = useCallback(() => {
-    playTickTone(readMutedPreference());
+  const triggerTick = useCallback((options?: TickToneOptions) => {
+    playTickTone(readMutedPreference(), options);
   }, []);
 
   const triggerCelebration = useCallback(() => {

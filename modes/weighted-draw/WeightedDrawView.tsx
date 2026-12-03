@@ -13,6 +13,7 @@ import { WeightedDrawResultStage } from "./WeightedDrawResultStage";
 export function WeightedDrawView({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerCelebration } = useCelebration();
@@ -41,6 +42,7 @@ export function WeightedDrawView({
   } = useWeightedDraw({
     pool,
     isRecording,
+    autoRunToken,
     onPickComplete: handlePickComplete,
   });
 

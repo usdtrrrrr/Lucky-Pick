@@ -1,4 +1,8 @@
 import seedPools from "@/data/pools.mock.json";
+import {
+  materializeRangeItems,
+  validateRangeConfig,
+} from "@/lib/lists/range-pool";
 import type { CreatePoolInput, Pool, PoolItem, UpdatePoolInput } from "@/types";
 import {
   cloneData,
@@ -41,7 +45,7 @@ function isValidPool(value: unknown): value is Pool {
     candidate.description === undefined ||
     typeof candidate.description === "string";
 
-  return (
+  const hasValidBase =
     typeof candidate.id === "string" &&
     candidate.id.length > 0 &&
     typeof candidate.ownerId === "string" &&
@@ -50,8 +54,29 @@ function isValidPool(value: unknown): value is Pool {
     Array.isArray(candidate.items) &&
     candidate.items.every(isValidPoolItem) &&
     typeof candidate.createdAt === "string" &&
-    typeof candidate.updatedAt === "string"
-  );
+    typeof candidate.updatedAt === "string";
+
+  if (!hasValidBase) {
+    return false;
+  }
+
+  if (candidate.kind === undefined || candidate.kind === "list") {
+    return true;
+  }
+
+  if (candidate.kind === "range") {
+    return validateRangeConfig(candidate.range).valid;
+  }
+
+  return false;
+}
+
+function materializePool(pool: Pool): Pool {
+  const cloned = cloneData(pool);
+  if (cloned.kind === "range" && cloned.range) {
+    cloned.items = materializeRangeItems(cloned.range);
+  }
+  return cloned;
 }
 
 export class JsonPoolRepository implements PoolRepository {
@@ -79,7 +104,18 @@ export class JsonPoolRepository implements PoolRepository {
     const stored = readLocalStorage<unknown>(this.storageKey);
 
     if (Array.isArray(stored) && stored.every(isValidPool)) {
-      this.records = cloneData(stored);
+      const existing = cloneData(stored);
+      const existingIds = new Set(existing.map((record) => record.id));
+      const missingSeeds = this.seedData.filter(
+        (seed) => !existingIds.has(seed.id)
+      );
+
+      if (missingSeeds.length > 0) {
+        this.records = [...existing, ...cloneData(missingSeeds)];
+        writeLocalStorage(this.storageKey, this.records);
+      } else {
+        this.records = existing;
+      }
     } else {
       this.records = cloneData(this.seedData);
       writeLocalStorage(this.storageKey, this.records);
@@ -92,29 +128,55 @@ export class JsonPoolRepository implements PoolRepository {
 
   async findAll(): Promise<Pool[]> {
     this.ensureHydrated();
-    return cloneData(this.records);
+    return this.records.map(materializePool);
   }
 
   async findById(id: string): Promise<Pool | null> {
     this.ensureHydrated();
     const match = this.records.find((record) => record.id === id);
-    return match ? cloneData(match) : null;
+    return match ? materializePool(match) : null;
   }
 
   async findByOwner(ownerId: string): Promise<Pool[]> {
     this.ensureHydrated();
-    const matches = this.records.filter((record) => record.ownerId === ownerId);
-    return cloneData(matches);
+    return this.records
+      .filter((record) => record.ownerId === ownerId)
+      .map(materializePool);
   }
 
   async create(input: CreatePoolInput): Promise<Pool> {
     this.ensureHydrated();
     const now = new Date().toISOString();
+
+    if (input.kind === "range") {
+      const validation = validateRangeConfig(input.range);
+      if (!validation.valid) {
+        throw new Error(validation.error);
+      }
+
+      const pool: Pool = {
+        id: createEntityId("pool"),
+        ownerId: input.ownerId,
+        name: input.name,
+        description: input.description,
+        kind: "range",
+        range: cloneData(validation.config),
+        items: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      this.records.push(pool);
+      this.persist();
+      return materializePool(pool);
+    }
+
     const pool: Pool = {
       id: createEntityId("pool"),
       ownerId: input.ownerId,
       name: input.name,
       description: input.description,
+      kind: "list",
       items: cloneData(input.items),
       createdAt: now,
       updatedAt: now,
@@ -122,7 +184,7 @@ export class JsonPoolRepository implements PoolRepository {
 
     this.records.push(pool);
     this.persist();
-    return cloneData(pool);
+    return materializePool(pool);
   }
 
   async update(id: string, input: UpdatePoolInput): Promise<Pool | null> {
@@ -133,6 +195,39 @@ export class JsonPoolRepository implements PoolRepository {
     }
 
     const existing = this.records[index];
+    const targetKind = input.kind ?? existing.kind ?? "list";
+
+    if (targetKind === "range") {
+      if (input.items !== undefined) {
+        throw new Error(
+          "Individual items cannot be edited on a number range pool."
+        );
+      }
+
+      const nextRangeInput = input.range ?? existing.range;
+      const validation = validateRangeConfig(nextRangeInput);
+      if (!validation.valid) {
+        throw new Error(validation.error);
+      }
+
+      const updated: Pool = {
+        ...existing,
+        name: input.name ?? existing.name,
+        description:
+          input.description !== undefined
+            ? input.description
+            : existing.description,
+        kind: "range",
+        range: cloneData(validation.config),
+        items: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      this.records[index] = updated;
+      this.persist();
+      return materializePool(updated);
+    }
+
     const updated: Pool = {
       ...existing,
       name: input.name ?? existing.name,
@@ -140,13 +235,14 @@ export class JsonPoolRepository implements PoolRepository {
         input.description !== undefined
           ? input.description
           : existing.description,
+      kind: "list",
       items: input.items ? cloneData(input.items) : existing.items,
       updatedAt: new Date().toISOString(),
     };
 
     this.records[index] = updated;
     this.persist();
-    return cloneData(updated);
+    return materializePool(updated);
   }
 
   async delete(id: string): Promise<boolean> {

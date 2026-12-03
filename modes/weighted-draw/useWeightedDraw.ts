@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   computeItemProbabilities,
   pickOneWeighted,
@@ -31,6 +32,7 @@ export interface UseWeightedDrawResult {
 export function useWeightedDraw({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps): UseWeightedDrawResult {
   const prefersReducedMotion = useReducedMotion();
@@ -105,6 +107,8 @@ export function useWeightedDraw({
       executeFinalDraw();
     }, ROLL_DURATION_MS);
   }
+
+  useAutoRunTrigger(autoRunToken, handleRunDraw);
 
   return {
     totalWeight,

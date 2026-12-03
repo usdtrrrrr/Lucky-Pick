@@ -2,6 +2,7 @@
 
 import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { TickToneOptions } from "@/lib/effects";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import {
@@ -13,12 +14,24 @@ import {
   type PlinkoPeg,
   type PlinkoSlot,
 } from "./plinko.logic";
+import {
+  collectPegEffects,
+  createSquashFromImpact,
+  evaluateBallSquash,
+  normalizeImpactSpeed,
+  type ActivePegEntry,
+  type ActiveSquashEntry,
+  type PlinkoBallSquash,
+  type PlinkoPegEffect,
+  type PlinkoTrailPoint,
+} from "./plinko-effects";
 import { buildPlinkoPegs, createPlinkoDropPlan } from "./plinko-path";
 
 export type PlinkoPhase = "ready" | "dropping" | "landed";
+export type { PlinkoBallSquash, PlinkoPegEffect, PlinkoTrailPoint };
 
 export interface UsePlinkoOptions extends ModeRendererProps {
-  onTick?: () => void;
+  onTick?: (options?: TickToneOptions) => void;
 }
 
 export interface UsePlinkoResult {
@@ -26,7 +39,9 @@ export interface UsePlinkoResult {
   slots: PlinkoSlot[];
   pegs: PlinkoPeg[];
   ballPos: { x: number; y: number } | null;
-  activePegKey: string | null;
+  trail: PlinkoTrailPoint[];
+  pegEffects: Record<string, PlinkoPegEffect>;
+  ballSquash: PlinkoBallSquash | null;
   isSlowLastBounce: boolean;
   wasSampled: boolean;
   totalWeight: number;
@@ -35,6 +50,8 @@ export interface UsePlinkoResult {
   prefersReducedMotion: boolean;
   dropBall: () => void;
 }
+
+const TRAIL_MAX_POINTS = 8;
 
 export function usePlinko({
   pool,
@@ -46,7 +63,9 @@ export function usePlinko({
   const [phase, setPhase] = useState<PlinkoPhase>("ready");
   const [activePlan, setActivePlan] = useState<PlinkoDropPlan | null>(null);
   const [ballPos, setBallPos] = useState<{ x: number; y: number } | null>(null);
-  const [activePegKey, setActivePegKey] = useState<string | null>(null);
+  const [trail, setTrail] = useState<PlinkoTrailPoint[]>([]);
+  const [pegEffects, setPegEffects] = useState<Record<string, PlinkoPegEffect>>({});
+  const [ballSquash, setBallSquash] = useState<PlinkoBallSquash | null>(null);
   const [isSlowLastBounce, setIsSlowLastBounce] = useState(false);
   const [lastResult, setLastResult] = useState<ModePickResult | null>(null);
 
@@ -61,9 +80,7 @@ export function usePlinko({
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-      }
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
@@ -82,10 +99,7 @@ export function usePlinko({
   const pegs = useMemo(() => buildPlinkoPegs(), []);
 
   const dropBall = useCallback(() => {
-    if (pool.items.length < 2 || phase === "dropping" || isRecording) {
-      return;
-    }
-
+    if (pool.items.length < 2 || phase === "dropping" || isRecording) return;
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -97,12 +111,16 @@ export function usePlinko({
     const plan = createPlinkoDropPlan(pool);
     setActivePlan(plan);
     setLastResult(null);
-    setActivePegKey(null);
+    setTrail([]);
+    setPegEffects({});
+    setBallSquash(null);
     setIsSlowLastBounce(false);
 
-    const lastSegment = plan.segments[plan.segments.length - 1];
-    if (prefersReducedMotion) {
-      setBallPos({ x: lastSegment.toX, y: lastSegment.toY });
+    const lastFrame = plan.frames[plan.frames.length - 1];
+    if (!lastFrame) return;
+
+    if (prefersReducedMotion || plan.frames.length < 2) {
+      setBallPos({ x: lastFrame.x, y: lastFrame.y });
       setPhase("landed");
       setLastResult(plan.result);
       void onPickComplete(plan.result);
@@ -110,42 +128,72 @@ export function usePlinko({
     }
 
     setPhase("dropping");
-    let segIndex = 0;
-    let segStart = performance.now();
+    const totalDuration = lastFrame.tMs;
+    const trailBuffer: PlinkoTrailPoint[] = [];
+    const activePegs = new Map<string, ActivePegEntry>();
+    let squashEntry: ActiveSquashEntry | null = null;
+    let simTimeMs = 0;
+    let lastNow = performance.now();
+    let processedFrame = 0;
 
     const step = (now: number) => {
       if (runIdRef.current !== runId) return;
 
-      const segment = plan.segments[segIndex];
-      const elapsed = now - segStart;
-      const t = Math.min(1, elapsed / segment.durationMs);
-      const easedT = segment.isFinalBounce ? 1 - Math.pow(1 - t, 2.1) : t;
+      const deltaMs = Math.min(50, Math.max(0, now - lastNow));
+      lastNow = now;
+      simTimeMs = Math.min(totalDuration, simTimeMs + deltaMs);
 
-      const x = segment.fromX + (segment.toX - segment.fromX) * easedT;
-      const baseY = segment.fromY + (segment.toY - segment.fromY) * easedT;
-      const arcOffset = Math.sin(easedT * Math.PI) * segment.arcLift;
-      setBallPos({ x, y: baseY - arcOffset });
-      setIsSlowLastBounce(segment.isFinalBounce);
+      const exactIdx = simTimeMs / plan.frameStepMs;
+      const idxA = Math.min(plan.frames.length - 1, Math.floor(exactIdx));
+      const idxB = Math.min(plan.frames.length - 1, idxA + 1);
+      const alpha = idxB > idxA ? exactIdx - idxA : 0;
 
-      if (t < 1) {
-        rafRef.current = window.requestAnimationFrame(step);
-        return;
+      const fA = plan.frames[idxA];
+      const fB = plan.frames[idxB];
+      const x = fA.x + (fB.x - fA.x) * alpha;
+      const y = fA.y + (fB.y - fA.y) * alpha;
+
+      for (let i = processedFrame + 1; i <= idxA; i++) {
+        for (const impact of plan.frames[i].impacts) {
+          const normSpeed = normalizeImpactSpeed(impact.speed);
+          onTickRef.current?.({
+            pitchScale: 0.78 + normSpeed * 0.75,
+            volumeScale: 0.35 + normSpeed * 0.85,
+          });
+          squashEntry = createSquashFromImpact(impact, simTimeMs);
+          if (impact.pegKey) {
+            activePegs.set(impact.pegKey, {
+              startedAt: simTimeMs,
+              strength: 0.4 + normSpeed * 0.6,
+              dx: -impact.normalX,
+              dy: -impact.normalY,
+            });
+          }
+        }
       }
+      processedFrame = Math.max(processedFrame, idxA);
 
-      if (segment.pegKey) {
-        setActivePegKey(segment.pegKey);
-        onTickRef.current?.();
-      }
+      trailBuffer.push({ x, y });
+      if (trailBuffer.length > TRAIL_MAX_POINTS) trailBuffer.shift();
+      setTrail([...trailBuffer]);
+      setBallPos({ x, y });
+      setIsSlowLastBounce(y > 0.8);
+      setPegEffects(collectPegEffects(activePegs, simTimeMs));
 
-      if (segIndex + 1 < plan.segments.length) {
-        segIndex += 1;
-        segStart = now;
+      const evaluatedSquash = evaluateBallSquash(squashEntry, simTimeMs);
+      squashEntry = evaluatedSquash.active;
+      setBallSquash(evaluatedSquash.render);
+
+      if (simTimeMs < totalDuration) {
         rafRef.current = window.requestAnimationFrame(step);
         return;
       }
 
       rafRef.current = null;
-      setActivePegKey(null);
+      setBallPos({ x: lastFrame.x, y: lastFrame.y });
+      setTrail([]);
+      setPegEffects({});
+      setBallSquash(null);
       setIsSlowLastBounce(false);
       setPhase("landed");
       setLastResult(plan.result);
@@ -162,7 +210,9 @@ export function usePlinko({
     slots,
     pegs,
     ballPos,
-    activePegKey,
+    trail,
+    pegEffects,
+    ballSquash,
     isSlowLastBounce,
     wasSampled: activePlan
       ? activePlan.wasSampled

@@ -157,9 +157,8 @@ export function runGiftBox(
     );
   }
 
-  const { totalWeight, probabilitiesByItemId } = computeGiftBoxProbabilities(
-    pool.items
-  );
+  const { totalWeight, probabilitiesByItemId, tiersByItemId } =
+    computeGiftBoxProbabilities(pool.items);
   const winner = pickWeightedGiftItem(pool.items, rng);
 
   return {
@@ -169,5 +168,8 @@ export function runGiftBox(
     totalWeight,
     probabilitiesByItemId,
     executedAt: new Date().toISOString(),
+    metadata: {
+      rarityTier: tiersByItemId[winner.id],
+    },
   };
 }

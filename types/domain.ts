@@ -1,5 +1,15 @@
 export type ModeId = string;
 
+export type PoolKind = "list" | "range";
+
+export interface RangePoolConfig {
+  min: number;
+  max: number;
+  step: number;
+  excludedNumbers?: number[];
+  padWidth?: number;
+}
+
 export interface PoolItem {
   id: string;
   label: string;
@@ -12,6 +22,8 @@ export interface Pool {
   ownerId: string;
   name: string;
   description?: string;
+  kind?: PoolKind;
+  range?: RangePoolConfig;
   items: PoolItem[];
   createdAt: string;
   updatedAt: string;
@@ -21,12 +33,16 @@ export interface CreatePoolInput {
   ownerId: string;
   name: string;
   description?: string;
+  kind?: PoolKind;
+  range?: RangePoolConfig;
   items: PoolItem[];
 }
 
 export interface UpdatePoolInput {
   name?: string;
   description?: string;
+  kind?: PoolKind;
+  range?: RangePoolConfig;
   items?: PoolItem[];
 }
 

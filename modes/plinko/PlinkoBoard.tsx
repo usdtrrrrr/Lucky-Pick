@@ -1,12 +1,19 @@
 "use client";
 
 import type { PlinkoPeg, PlinkoSlot } from "./plinko.logic";
+import type {
+  PlinkoBallSquash,
+  PlinkoPegEffect,
+  PlinkoTrailPoint,
+} from "./usePlinko";
 
 interface PlinkoBoardProps {
   slots: PlinkoSlot[];
   pegs: PlinkoPeg[];
   ballPos: { x: number; y: number } | null;
-  activePegKey: string | null;
+  trail: PlinkoTrailPoint[];
+  pegEffects: Record<string, PlinkoPegEffect>;
+  ballSquash: PlinkoBallSquash | null;
   winningItemId: string | null;
   isLanded: boolean;
 }
@@ -26,10 +33,18 @@ export function PlinkoBoard({
   slots,
   pegs,
   ballPos,
-  activePegKey,
+  trail,
+  pegEffects,
+  ballSquash,
   winningItemId,
   isLanded,
 }: PlinkoBoardProps) {
+  const ballX = ballPos ? ballPos.x * BOARD_W : 0;
+  const ballY = ballPos ? ballPos.y * BOARD_H : 0;
+  const ballTransform = ballSquash
+    ? `translate(${ballX}, ${ballY}) rotate(${ballSquash.angleDeg.toFixed(1)}) scale(${ballSquash.scaleX.toFixed(3)}, ${ballSquash.scaleY.toFixed(3)})`
+    : `translate(${ballX}, ${ballY})`;
+
   return (
     <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
       <svg
@@ -46,19 +61,43 @@ export function PlinkoBoard({
         />
 
         {pegs.map((peg) => {
-          const isLit = peg.key === activePegKey;
+          const effect = pegEffects[peg.key];
+          const baseX = peg.x * BOARD_W;
+          const baseY = peg.y * BOARD_H;
+          const wobble = effect
+            ? Math.sin(effect.progress * Math.PI * 3) *
+              (1 - effect.progress) *
+              3.2 *
+              effect.strength
+            : 0;
+          const cx = baseX + (effect ? effect.dx * wobble : 0);
+          const cy = baseY + (effect ? effect.dy * wobble : 0);
+          const flashOpacity = effect ? Math.max(0, 1 - effect.progress) : 0;
+
           return (
-            <circle
-              key={peg.key}
-              cx={peg.x * BOARD_W}
-              cy={peg.y * BOARD_H}
-              r={isLit ? 6.5 : 4.5}
-              className={
-                isLit
-                  ? "fill-emerald-500 transition-all duration-100 dark:fill-emerald-400"
-                  : "fill-zinc-400 dark:fill-zinc-600"
-              }
-            />
+            <g key={peg.key}>
+              {effect ? (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={4.5 + effect.progress * 7}
+                  fill="none"
+                  stroke="#10b981"
+                  strokeOpacity={flashOpacity * 0.65}
+                  strokeWidth={1.5}
+                />
+              ) : null}
+              <circle
+                cx={cx}
+                cy={cy}
+                r={effect ? 4.5 + flashOpacity * 2 : 4.5}
+                className={
+                  effect
+                    ? "fill-emerald-500 dark:fill-emerald-400"
+                    : "fill-zinc-400 dark:fill-zinc-600"
+                }
+              />
+            </g>
           );
         })}
 
@@ -105,12 +144,26 @@ export function PlinkoBoard({
           );
         })}
 
-        {ballPos ? (
-          <g>
+        {trail.map((point, index) => {
+          const ratio = (index + 1) / (trail.length + 1);
+          return (
             <circle
-              cx={ballPos.x * BOARD_W}
-              cy={ballPos.y * BOARD_H}
-              r={9.5}
+              key={`trail-${index}`}
+              cx={point.x * BOARD_W}
+              cy={point.y * BOARD_H}
+              r={2.5 + ratio * 5}
+              className="fill-emerald-500 dark:fill-emerald-400"
+              fillOpacity={ratio * 0.28}
+            />
+          );
+        })}
+
+        {ballPos ? (
+          <g transform={ballTransform}>
+            <circle
+              cx={0}
+              cy={0}
+              r={9}
               className="fill-emerald-600 stroke-white stroke-2 dark:fill-emerald-400 dark:stroke-zinc-950"
             />
           </g>

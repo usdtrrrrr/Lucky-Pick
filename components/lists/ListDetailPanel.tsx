@@ -8,10 +8,11 @@ import {
   parseWeightInput,
   type ParsedBulkItem,
 } from "@/lib/lists/parse-bulk-items";
-import type { Pool } from "@/types";
+import type { Pool, RangePoolConfig } from "@/types";
 import { BulkPastePanel } from "./BulkPastePanel";
 import { ItemRow } from "./ItemRow";
 import { ListHeader } from "./ListHeader";
+import { RangeDetailEditor } from "./RangeDetailEditor";
 
 interface ListDetailPanelProps {
   pool: Pool;
@@ -21,6 +22,10 @@ interface ListDetailPanelProps {
     description?: string
   ) => Promise<Pool | null>;
   onDeletePool: (id: string) => Promise<boolean>;
+  onUpdateRange: (
+    id: string,
+    range: RangePoolConfig
+  ) => Promise<Pool | null>;
   onAddItem: (
     poolId: string,
     label: string,
@@ -42,6 +47,7 @@ export function ListDetailPanel({
   pool,
   onRenamePool,
   onDeletePool,
+  onUpdateRange,
   onAddItem,
   onAddItemsBulk,
   onUpdateItem,
@@ -95,10 +101,14 @@ export function ListDetailPanel({
         onDeletePool={onDeletePool}
       />
 
-      <form
-        onSubmit={handleAddSingle}
-        className="flex flex-col gap-2.5 border-b border-zinc-200 px-5 py-3.5 sm:flex-row sm:items-center dark:border-zinc-800"
-      >
+      {pool.kind === "range" ? (
+        <RangeDetailEditor pool={pool} onUpdateRange={onUpdateRange} />
+      ) : (
+        <>
+          <form
+            onSubmit={handleAddSingle}
+            className="flex flex-col gap-2.5 border-b border-zinc-200 px-5 py-3.5 sm:flex-row sm:items-center dark:border-zinc-800"
+          >
         <input
           type="text"
           value={itemLabel}
@@ -227,6 +237,8 @@ export function ListDetailPanel({
           </ul>
         )}
       </div>
+        </>
+      )}
     </motion.section>
   );
 }

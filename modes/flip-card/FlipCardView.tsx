@@ -14,6 +14,7 @@ import { useFlipCard } from "./useFlipCard";
 export function FlipCardView({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
   const { triggerCelebration } = useCelebration();
@@ -38,7 +39,12 @@ export function FlipCardView({
     handleSelectCard,
     handleFlipAnimationComplete,
     handleReshuffle,
-  } = useFlipCard({ pool, isRecording, onPickComplete: handlePickComplete });
+  } = useFlipCard({
+    pool,
+    isRecording,
+    autoRunToken,
+    onPickComplete: handlePickComplete,
+  });
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
 

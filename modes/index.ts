@@ -3,6 +3,7 @@
 import { createElement } from "react";
 import { clawMachineMode } from "./claw-machine";
 import { coinDiceMode } from "./coin-dice";
+import { digitRollerMode } from "./digit-roller";
 import { duckRaceMode } from "./duck-race";
 import { flipCardMode } from "./flip-card";
 import { giftBoxMode } from "./gift-box";
@@ -26,6 +27,7 @@ registerMode(hotPotatoMode);
 registerMode(clawMachineMode);
 registerMode(coinDiceMode);
 registerMode(teamSplitterMode);
+registerMode(digitRollerMode);
 
 export function PickWorkspace() {
   return createElement(BasePickWorkspace, { modes: listEnabledModes() });
@@ -41,6 +43,7 @@ export {
 } from "./registry";
 export * from "./claw-machine";
 export * from "./coin-dice";
+export * from "./digit-roller";
 export * from "./duck-race";
 export * from "./flip-card";
 export * from "./gift-box";

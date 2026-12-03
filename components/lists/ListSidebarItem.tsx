@@ -111,9 +111,16 @@ export function ListSidebarItem({
           <button
             type="button"
             onClick={onSelect}
-            className="flex min-w-0 flex-1 items-baseline justify-between gap-2 text-left focus-visible:outline-none"
+            className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left focus-visible:outline-none"
           >
-            <span className="truncate text-sm font-medium">{pool.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-sm font-medium">{pool.name}</span>
+              {pool.kind === "range" ? (
+                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 whitespace-nowrap shrink-0 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  Range
+                </span>
+              ) : null}
+            </span>
             <span className="font-mono text-xs tabular-nums text-zinc-500 shrink-0 dark:text-zinc-400">
               {pool.items.length}
             </span>

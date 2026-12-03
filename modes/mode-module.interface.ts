@@ -4,6 +4,7 @@ import type { ModeDefinition, ModePickResult, Pool } from "@/types";
 export interface ModeRendererProps {
   pool: Pool;
   isRecording: boolean;
+  autoRunToken?: number;
   onPickComplete: (result: ModePickResult) => Promise<void>;
 }
 

@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
+import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   computeFlipCardProbabilities,
   createShuffledCardDeck,
@@ -12,6 +13,12 @@ import {
 } from "./flip-card.logic";
 
 export type FlipCardPhase = "ready" | "flipping" | "revealed";
+
+function pickRandomSlotIndex(length: number): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] % length;
+}
 
 export interface UseFlipCardResult {
   cards: FlipCardSlot[];
@@ -30,6 +37,7 @@ export interface UseFlipCardResult {
 export function useFlipCard({
   pool,
   isRecording,
+  autoRunToken,
   onPickComplete,
 }: ModeRendererProps): UseFlipCardResult {
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -60,9 +68,7 @@ export function useFlipCard({
   const handleFlipAnimationComplete = useCallback(
     (slotId: string) => {
       const pending = pendingResultRef.current;
-      if (!pending || pending.slotId !== slotId) {
-        return;
-      }
+      if (!pending || pending.slotId !== slotId) return;
 
       pendingResultRef.current = null;
       setPhase("revealed");
@@ -72,21 +78,16 @@ export function useFlipCard({
     [onPickComplete]
   );
 
-  const handleSelectCard = useCallback(
-    (slotId: string) => {
-      if (pool.items.length < 2 || phase !== "ready" || isRecording) {
-        return;
-      }
-
+  const flipTargetSlot = useCallback(
+    (slotId: string, deck: FlipCardSlot[]) => {
       const result = runFlipCard(pool);
       const winner = result.selectedItems[0];
-      if (!winner) {
-        return;
-      }
+      if (!winner) return;
 
+      setLastResult(null);
       setActiveSlotId(slotId);
-      setCards((current) =>
-        current.map((card) =>
+      setCards(
+        deck.map((card) =>
           card.slotId === slotId
             ? { ...card, isFlipped: true, revealedItem: winner }
             : card
@@ -104,13 +105,39 @@ export function useFlipCard({
       pendingResultRef.current = { slotId, result };
       setPhase("flipping");
     },
-    [isRecording, onPickComplete, phase, pool, prefersReducedMotion]
+    [onPickComplete, pool, prefersReducedMotion]
   );
 
-  const handleReshuffle = useCallback(() => {
-    if (pool.items.length < 2 || isRecording) {
-      return;
+  const handleSelectCard = useCallback(
+    (slotId: string) => {
+      if (pool.items.length < 2 || phase !== "ready" || isRecording) return;
+      flipTargetSlot(slotId, cards);
+    },
+    [cards, flipTargetSlot, isRecording, phase, pool.items.length]
+  );
+
+  const handleAutoDealAndFlip = useCallback(() => {
+    if (pool.items.length < 2 || phase === "flipping" || isRecording) return;
+
+    const needsFreshDeck =
+      phase !== "ready" || cards.length !== pool.items.length;
+    const nextRound = needsFreshDeck ? round + 1 : round;
+    const targetDeck = needsFreshDeck
+      ? createShuffledCardDeck(pool.items, nextRound)
+      : cards;
+    if (targetDeck.length === 0) return;
+
+    if (needsFreshDeck) {
+      setRound(nextRound);
     }
+    const chosenSlot = targetDeck[pickRandomSlotIndex(targetDeck.length)];
+    flipTargetSlot(chosenSlot.slotId, targetDeck);
+  }, [cards, flipTargetSlot, isRecording, phase, pool.items, round]);
+
+  useAutoRunTrigger(autoRunToken, handleAutoDealAndFlip);
+
+  const handleReshuffle = useCallback(() => {
+    if (pool.items.length < 2 || isRecording) return;
 
     pendingResultRef.current = null;
     const nextRound = round + 1;

@@ -13,6 +13,8 @@ export function ListManager() {
     isLoading,
     error,
     createPool,
+    createRangePool,
+    updateRangePool,
     renamePool,
     deletePool,
     addItem,
@@ -114,6 +116,7 @@ export function ListManager() {
               selectedPoolId={activePool?.id ?? null}
               onSelect={setSelectedPoolId}
               onCreate={createPool}
+              onCreateRange={createRangePool}
               onRename={(id, name) => renamePool(id, name)}
               onDelete={deletePool}
             />
@@ -124,6 +127,7 @@ export function ListManager() {
                 pool={activePool}
                 onRenamePool={renamePool}
                 onDeletePool={deletePool}
+                onUpdateRange={(id, range) => updateRangePool(id, range)}
                 onAddItem={addItem}
                 onAddItemsBulk={addItemsBulk}
                 onUpdateItem={updateItem}

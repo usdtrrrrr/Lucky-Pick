@@ -38,15 +38,21 @@ export interface PlinkoPeg {
   y: number;
 }
 
-export interface PlinkoSegment {
-  fromX: number;
-  fromY: number;
-  toX: number;
-  toY: number;
-  arcLift: number;
-  durationMs: number;
+export interface PlinkoImpact {
   pegKey: string | null;
-  isFinalBounce: boolean;
+  kind: "peg" | "wall" | "divider" | "floor";
+  speed: number;
+  normalX: number;
+  normalY: number;
+}
+
+export interface PlinkoPhysicsFrame {
+  tMs: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  impacts: PlinkoImpact[];
 }
 
 export interface PlinkoDropPlan {
@@ -54,7 +60,10 @@ export interface PlinkoDropPlan {
   slots: PlinkoSlot[];
   winningSlotIndex: number;
   pegs: PlinkoPeg[];
-  segments: PlinkoSegment[];
+  frames: PlinkoPhysicsFrame[];
+  frameStepMs: number;
+  candidatesTried: number;
+  usedSteeringFallback: boolean;
   wasSampled: boolean;
 }
 

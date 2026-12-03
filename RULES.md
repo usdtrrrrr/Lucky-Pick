@@ -50,6 +50,7 @@ report/             Timestamped build, audit, and verification reports
 - **Interfaces & Contracts:** `kebab-case.interface.ts` (e.g., `lib/repositories/repository.interface.ts`).
 - **Concrete Adapters / Utilities:** `kebab-case.ts` (e.g., `lib/repositories/json-pool.repository.ts`, `lib/auth/stub-auth.ts`).
 - **Mock Seed Files:** `kebab-case.mock.json` (e.g., `data/pools.mock.json`).
+- **Report Files:** All future report files in `report/` must use timestamp-first naming: `YYYY-MM-DDTHH-mm-ssZ-<name>.md` (e.g., `report/2026-12-03T06-13-39Z-plinko-mode-report.md`).
 - **Barrel Exports:** `index.ts` at each directory root (`components/`, `hooks/`, `modes/`, `types/`, `lib/auth/`, `lib/repositories/`).
 
 ### Imports & Path Aliases
