@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "PORT=3000 next dev -p 3000 -H 0.0.0.0",
+    "dev": "sh -c 'p=3000; h=0.0.0.0; while [ $# -gt 0 ]; do case \"$1\" in --host=*) h=${1#--host=};; --hostname=*) h=${1#--hostname=};; --host|-H|--hostname) shift; [ $# -gt 0 ] && h=$1;; --port=*) p=${1#--port=};; --port|-p) shift; [ $# -gt 0 ] && p=$1;; esac; shift; done; PORT=$p exec next dev -p \"$p\" -H \"$h\"' _",
     "build": "NODE_ENV=production next build",
     "start": "NODE_ENV=production next start -p 3000 -H 0.0.0.0",
     "clean": "rm -rf .next out",
