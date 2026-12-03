@@ -2,9 +2,13 @@
 
 import { Play, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useRef } from "react";
+import { useCelebration } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { getSlotItemWeight, SLOT_REEL_COUNT } from "./slot-machine.logic";
+import { SlotMachineOddsList } from "./SlotMachineOddsList";
 import { SlotReelColumn } from "./SlotReelColumn";
 import { useSlotMachine } from "./useSlotMachine";
 
@@ -13,6 +17,16 @@ export function SlotMachineView({
   isRecording,
   onPickComplete,
 }: ModeRendererProps) {
+  const { triggerTick, triggerCelebration } = useCelebration();
+
+  const handlePickComplete = useCallback(
+    async (result: ModePickResult) => {
+      triggerCelebration();
+      await onPickComplete(result);
+    },
+    [onPickComplete, triggerCelebration]
+  );
+
   const {
     spinRound,
     phase,
@@ -25,11 +39,38 @@ export function SlotMachineView({
     leverPulled,
     handlePullLever,
     handleReelComplete,
-  } = useSlotMachine({ pool, isRecording, onPickComplete });
+  } = useSlotMachine({
+    pool,
+    isRecording,
+    onPickComplete: handlePickComplete,
+  });
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const settledCount = settledReels.filter(Boolean).length;
+  const prevSettledRef = useRef(0);
   const isDisabled = pool.items.length < 2 || phase === "spinning" || isRecording;
+
+  useEffect(() => {
+    if (phase !== "spinning" || prefersReducedMotion) {
+      prevSettledRef.current = 0;
+      return;
+    }
+
+    const intervalId = setInterval(() => {
+      triggerTick();
+    }, 115);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [phase, prefersReducedMotion, triggerTick]);
+
+  useEffect(() => {
+    if (phase === "spinning" && !prefersReducedMotion && settledCount > prevSettledRef.current) {
+      triggerTick();
+    }
+    prevSettledRef.current = settledCount;
+  }, [phase, prefersReducedMotion, settledCount, triggerTick]);
 
   return (
     <div className="flex flex-col">
@@ -174,47 +215,12 @@ export function SlotMachineView({
         </div>
       </div>
 
-      <div className="border-b border-zinc-200 dark:border-zinc-800">
-        <div className="flex items-center justify-between px-5 py-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-          <span>Slot odds</span>
-          <div className="flex items-center gap-6">
-            <span className="w-16 text-right">Weight</span>
-            <span className="w-16 text-right">Odds</span>
-          </div>
-        </div>
-
-        <ul
-          role="list"
-          className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800"
-        >
-          {pool.items.map((item) => {
-            const isPicked =
-              phase === "revealed" && winningItem?.id === item.id;
-            const odds = (probabilitiesByItemId[item.id] ?? 0) * 100;
-
-            return (
-              <li
-                key={item.id}
-                className={`flex items-center justify-between gap-4 px-5 py-2.5 text-sm transition-colors duration-150 ${
-                  isPicked
-                    ? "bg-emerald-50/90 text-zinc-950 dark:bg-emerald-950/40 dark:text-zinc-50"
-                    : "text-zinc-800 dark:text-zinc-200"
-                }`}
-              >
-                <span className="truncate font-medium">{item.label}</span>
-                <div className="flex items-center gap-6 shrink-0 font-mono text-xs tabular-nums">
-                  <span className="w-16 text-right text-zinc-600 dark:text-zinc-300">
-                    {formatWeight(getSlotItemWeight(item))}
-                  </span>
-                  <span className="w-16 text-right text-zinc-500 dark:text-zinc-400">
-                    {odds.toFixed(1)}%
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <SlotMachineOddsList
+        items={pool.items}
+        probabilitiesByItemId={probabilitiesByItemId}
+        isRevealed={phase === "revealed"}
+        winningItemId={winningItem?.id ?? null}
+      />
     </div>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { Dices, RotateCcw } from "lucide-react";
+import { useCallback } from "react";
+import { useCelebration } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useWeightedDraw } from "./useWeightedDraw";
 import { WeightedDrawOddsList } from "./WeightedDrawOddsList";
@@ -12,6 +15,16 @@ export function WeightedDrawView({
   isRecording,
   onPickComplete,
 }: ModeRendererProps) {
+  const { triggerCelebration } = useCelebration();
+
+  const handlePickComplete = useCallback(
+    async (result: ModePickResult) => {
+      triggerCelebration();
+      await onPickComplete(result);
+    },
+    [onPickComplete, triggerCelebration]
+  );
+
   const {
     totalWeight,
     probabilitiesByItemId,
@@ -25,7 +38,11 @@ export function WeightedDrawView({
     setDrawCount,
     setAllowDuplicates,
     handleRunDraw,
-  } = useWeightedDraw({ pool, isRecording, onPickComplete });
+  } = useWeightedDraw({
+    pool,
+    isRecording,
+    onPickComplete: handlePickComplete,
+  });
 
   return (
     <div className="flex flex-col">

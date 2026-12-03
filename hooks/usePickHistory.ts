@@ -102,6 +102,7 @@ export function usePickHistory(poolId: string | null): UsePickHistoryResult {
           metadata: {
             totalWeight: result.totalWeight,
             drawCount: result.selectedItems.length,
+            ...(result.metadata ?? {}),
           },
         });
 

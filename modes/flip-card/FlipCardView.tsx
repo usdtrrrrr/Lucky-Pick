@@ -2,7 +2,10 @@
 
 import { Shuffle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useCallback } from "react";
+import { useCelebration } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { getFlipCardWeight } from "./flip-card.logic";
 import { FlipCardTile } from "./FlipCardTile";
@@ -13,6 +16,16 @@ export function FlipCardView({
   isRecording,
   onPickComplete,
 }: ModeRendererProps) {
+  const { triggerCelebration } = useCelebration();
+
+  const handlePickComplete = useCallback(
+    async (result: ModePickResult) => {
+      triggerCelebration();
+      await onPickComplete(result);
+    },
+    [onPickComplete, triggerCelebration]
+  );
+
   const {
     cards,
     round,
@@ -25,7 +38,7 @@ export function FlipCardView({
     handleSelectCard,
     handleFlipAnimationComplete,
     handleReshuffle,
-  } = useFlipCard({ pool, isRecording, onPickComplete });
+  } = useFlipCard({ pool, isRecording, onPickComplete: handlePickComplete });
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
 

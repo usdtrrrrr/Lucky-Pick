@@ -1,12 +1,18 @@
 "use client";
 
 import { createElement } from "react";
+import { clawMachineMode } from "./claw-machine";
+import { coinDiceMode } from "./coin-dice";
+import { duckRaceMode } from "./duck-race";
 import { flipCardMode } from "./flip-card";
 import { giftBoxMode } from "./gift-box";
+import { hotPotatoMode } from "./hot-potato";
 import { PickWorkspace as BasePickWorkspace } from "./PickWorkspace";
+import { plinkoMode } from "./plinko";
 import { listEnabledModes, registerMode } from "./registry";
 import { slotMachineMode } from "./slot-machine";
 import { spinWheelMode } from "./spin-wheel";
+import { teamSplitterMode } from "./team-splitter";
 import { weightedDrawMode } from "./weighted-draw";
 
 registerMode(weightedDrawMode);
@@ -14,6 +20,12 @@ registerMode(spinWheelMode);
 registerMode(flipCardMode);
 registerMode(slotMachineMode);
 registerMode(giftBoxMode);
+registerMode(duckRaceMode);
+registerMode(plinkoMode);
+registerMode(hotPotatoMode);
+registerMode(clawMachineMode);
+registerMode(coinDiceMode);
+registerMode(teamSplitterMode);
 
 export function PickWorkspace() {
   return createElement(BasePickWorkspace, { modes: listEnabledModes() });
@@ -27,53 +39,14 @@ export {
   listModes,
   registerMode,
 } from "./registry";
-export {
-  computeFlipCardProbabilities,
-  createShuffledCardDeck,
-  FLIP_CARD_MODE_ID,
-  flipCardMode,
-  getFlipCardWeight,
-  pickWeightedCardItem,
-  runFlipCard,
-} from "./flip-card";
-export type { FlipCardSlot } from "./flip-card";
-export {
-  computeGiftBoxProbabilities,
-  createSealedGiftBoxes,
-  getGiftBoxWeight,
-  getRarityTierFromShare,
-  GIFT_BOX_MODE_ID,
-  giftBoxMode,
-  pickWeightedGiftItem,
-  runGiftBox,
-} from "./gift-box";
-export type { GiftBoxRarityTier, GiftBoxSlot } from "./gift-box";
-export {
-  buildInitialReels,
-  computeSlotMachineProbabilities,
-  createSlotSpinPlan,
-  getSlotItemWeight,
-  pickWeightedSlotItem,
-  resolveAlignedItemAtY,
-  runSlotMachine,
-  SLOT_MACHINE_MODE_ID,
-  SLOT_REEL_COUNT,
-  SLOT_REEL_DURATIONS_SEC,
-  SLOT_ROW_HEIGHT_PX,
-  slotMachineMode,
-} from "./slot-machine";
-export type { ReelPlan, SlotSpinPlan } from "./slot-machine";
-export {
-  buildWheelSlices,
-  createSpinPlan,
-  resolveSliceAtRotation,
-  runSpinWheel,
-  SPIN_WHEEL_MODE_ID,
-  spinWheelMode,
-} from "./spin-wheel";
-export type { SpinPlan, WheelSlice } from "./spin-wheel";
-export {
-  runWeightedDraw,
-  WEIGHTED_DRAW_MODE_ID,
-  weightedDrawMode,
-} from "./weighted-draw";
+export * from "./claw-machine";
+export * from "./coin-dice";
+export * from "./duck-race";
+export * from "./flip-card";
+export * from "./gift-box";
+export * from "./hot-potato";
+export * from "./plinko";
+export * from "./slot-machine";
+export * from "./spin-wheel";
+export * from "./team-splitter";
+export * from "./weighted-draw";

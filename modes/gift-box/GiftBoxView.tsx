@@ -2,7 +2,10 @@
 
 import { RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useCallback } from "react";
+import { useCelebration } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import {
   getGiftBoxWeight,
@@ -23,6 +26,16 @@ export function GiftBoxView({
   isRecording,
   onPickComplete,
 }: ModeRendererProps) {
+  const { triggerCelebration } = useCelebration();
+
+  const handlePickComplete = useCallback(
+    async (result: ModePickResult) => {
+      triggerCelebration();
+      await onPickComplete(result);
+    },
+    [onPickComplete, triggerCelebration]
+  );
+
   const {
     boxes,
     round,
@@ -37,7 +50,7 @@ export function GiftBoxView({
     handleShakeComplete,
     handleRevealComplete,
     handleResetBoxes,
-  } = useGiftBox({ pool, isRecording, onPickComplete });
+  } = useGiftBox({ pool, isRecording, onPickComplete: handlePickComplete });
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const winningTier = winningItem ? (tiersByItemId[winningItem.id] ?? null) : null;

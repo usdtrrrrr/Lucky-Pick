@@ -53,6 +53,7 @@ export interface CreatePickRecordInput {
 export interface ModeOptions {
   drawCount?: number;
   allowDuplicates?: boolean;
+  teamCount?: number;
 }
 
 export interface ModePickResult {
@@ -62,6 +63,7 @@ export interface ModePickResult {
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
   executedAt: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ModeDefinition {
