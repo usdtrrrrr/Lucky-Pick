@@ -21,7 +21,7 @@ export function CoinDiceUnsupportedNotice({
   itemCount: number;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 border-b border-zinc-200 bg-zinc-50/70 px-6 py-14 text-center dark:border-zinc-800 dark:bg-zinc-950/40">
+    <div className="flex flex-col items-center justify-center gap-2 bg-transparent px-6 py-14 text-center">
       <AlertCircle
         className="h-6 w-6 text-amber-600 dark:text-amber-400"
         aria-hidden="true"

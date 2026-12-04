@@ -5,6 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
+  readFocusModeSnapshot,
+  subscribeFocusMode,
+} from "@/lib/pick/focus-session";
+import {
   readHeaderCollapsedSnapshot,
   subscribeHeaderCollapsed,
   toggleHeaderCollapsed,
@@ -33,14 +37,22 @@ export function AppShell({
     readHeaderCollapsedSnapshot,
     () => false
   );
+  const isFocusMode = useSyncExternalStore(
+    subscribeFocusMode,
+    readFocusModeSnapshot,
+    () => false
+  );
+
+  const hideHeader = pathname.startsWith("/pick") && isFocusMode;
 
   return (
     <div
-      className={`flex flex-col bg-zinc-50 text-zinc-950 transition-colors duration-150 dark:bg-zinc-950 dark:text-zinc-50 ${
+      className={`flex flex-col bg-transparent text-zinc-950 transition-colors duration-150 dark:text-amber-50 ${
         viewportLocked ? "h-dvh overflow-hidden" : "min-h-screen"
       }`}
     >
-      <header className="sticky top-0 z-30 shrink-0 border-b border-zinc-200 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
+      {!hideHeader && (
+        <header className="sticky top-0 z-30 shrink-0 border-b-2 border-rose-200/90 bg-white/95 backdrop-blur-sm shadow-xs dark:border-rose-950 dark:bg-[#0b0d20]/95">
         {isHeaderCollapsed ? (
           <div
             className={`flex h-7 items-center justify-between gap-4 ${
@@ -49,18 +61,18 @@ export function AppShell({
           >
             <Link
               href="/"
-              className="font-mono text-xs font-semibold tracking-tight text-zinc-500 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+              className="font-display text-xs font-bold tracking-wider text-rose-700 transition-colors hover:text-rose-900 dark:text-amber-400 dark:hover:text-amber-300"
             >
-              lucky-pick
+              ★ LUCKY PICK
             </Link>
             <button
               type="button"
               onClick={toggleHeaderCollapsed}
               aria-expanded={false}
               aria-label="Expand navigation header"
-              className="inline-flex h-5 items-center gap-1 rounded px-2 text-[11px] font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:focus-visible:outline-emerald-400"
+              className="inline-flex h-5 items-center gap-1 rounded-md border border-rose-200 bg-rose-50/70 px-2 text-[11px] font-semibold text-rose-800 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-amber-300 dark:hover:bg-rose-900/40"
             >
-              <span className="hidden sm:inline">Show nav</span>
+              <span className="hidden sm:inline">Show Nav</span>
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -72,9 +84,12 @@ export function AppShell({
           >
             <Link
               href="/"
-              className="font-mono text-sm font-semibold tracking-tight text-zinc-950 transition-opacity hover:opacity-80 whitespace-nowrap shrink-0 dark:text-zinc-50"
+              className="flex items-center gap-2 font-display text-base font-extrabold tracking-wider text-rose-700 transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 dark:text-amber-400"
             >
-              lucky-pick
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-rose-800 bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-xs font-pixel text-xs font-bold dark:border-rose-950">
+                ★
+              </span>
+              <span>LUCKY PICK</span>
             </Link>
 
             <nav
@@ -91,17 +106,17 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative py-1 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
+                    className={`relative py-1 text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 ${
                       isActive
-                        ? "text-zinc-950 dark:text-zinc-50"
-                        : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                        ? "text-rose-800 dark:text-amber-300"
+                        : "text-zinc-600 hover:text-rose-700 dark:text-zinc-300 dark:hover:text-amber-300"
                     }`}
                   >
                     {item.label}
                     {isActive ? (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-0 -bottom-[13px] h-0.5 bg-emerald-600 dark:bg-emerald-400"
+                        className="absolute inset-x-0 -bottom-[13px] h-0.5 bg-rose-600 shadow-xs dark:bg-amber-400"
                       />
                     ) : null}
                   </Link>
@@ -117,7 +132,7 @@ export function AppShell({
                 onClick={toggleHeaderCollapsed}
                 aria-expanded={true}
                 aria-label="Collapse navigation header"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 dark:focus-visible:outline-emerald-400"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white text-zinc-600 shadow-[0_2px_0_#e4e4e7] transition-all hover:bg-zinc-50 active:translate-y-0.5 active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:shadow-[0_2px_0_#09090b] dark:hover:bg-zinc-700"
               >
                 <ChevronUp className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -125,6 +140,7 @@ export function AppShell({
           </div>
         )}
       </header>
+      )}
 
       <main
         className={

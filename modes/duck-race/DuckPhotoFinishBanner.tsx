@@ -40,7 +40,7 @@ export function DuckPhotoFinishBanner({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-col gap-1.5 rounded-xl border border-rose-300/60 arcade-floor px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/30">
         <div className="flex min-w-0 items-start gap-2.5">
           <Radio
             className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
@@ -99,7 +99,7 @@ export function DuckPhotoFinishBanner({
               ? { duration: 0.01 }
               : { duration: 0.48, ease: [0.16, 1, 0.3, 1] }
           }
-          className="rounded-xl border border-emerald-600/40 bg-white px-4 py-3.5 dark:border-emerald-400/40 dark:bg-zinc-900"
+          className="rounded-xl border-2 border-amber-500 arcade-floor px-4 py-3.5 shadow-sm dark:border-amber-400"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">

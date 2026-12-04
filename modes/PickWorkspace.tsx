@@ -19,12 +19,13 @@ import {
   PresentModeToolbar,
 } from "./PickStageStates";
 import { PickTopBar } from "./PickTopBar";
+import { useFocusMode } from "./useFocusMode";
 import { usePickStageActions } from "./usePickStageActions";
 import { usePickWorkspaceState } from "./usePickWorkspaceState";
 import { usePresentMode } from "./usePresentMode";
 
 interface PickWorkspaceProps {
-  modes?: ModeModule[];
+  modes: ModeModule[];
 }
 
 export function PickWorkspace({ modes }: PickWorkspaceProps) {
@@ -40,6 +41,13 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
   const registerPrimaryAction = useCallback((handler: (() => void) | null) => {
     primaryActionRef.current = handler;
   }, []);
+
+  const { isFocusMode, toggleFocus } = useFocusMode({
+    onTriggerPrimaryAction: () => {
+      primaryActionRef.current?.();
+    },
+    disabled: isPresenting,
+  });
 
   const {
     modalResult,
@@ -99,7 +107,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
             {state.poolsLoading ? (
               <PickWorkspaceSkeleton />
             ) : (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-rose-800 bg-transparent shadow-xl dark:border-rose-950">
                 {!isPresenting ? (
                   <PickTopBar
                     pools={state.pools}
@@ -112,6 +120,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                     isPoolDrawerOpen={isPoolDrawerOpen}
                     isHistoryExpanded={isHistoryExpanded}
                     canPresent={canPresent}
+                    isFocusMode={isFocusMode}
                     onActionSlotChange={setActionSlotEl}
                     onSelectPool={(poolId) => {
                       dismissResultModal();
@@ -131,6 +140,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                       setIsHistoryExpanded(false);
                       void enterPresent();
                     }}
+                    onToggleFocus={toggleFocus}
                   />
                 ) : null}
 
@@ -139,10 +149,16 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                     ref={stageRef}
                     className={
                       isPresenting
-                        ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-zinc-50 p-3 sm:p-5 dark:bg-zinc-950"
-                        : "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-white dark:bg-zinc-900"
+                        ? "fixed inset-0 z-50 flex flex-col overflow-y-auto arcade-backdrop p-3 sm:p-5"
+                        : "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto arcade-backdrop arcade-stage-frame m-1.5 sm:m-2"
                     }
                   >
+                    {/* Subtle Glass Sheen at top of stage frame */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-white/25 via-white/5 to-transparent dark:from-white/5"
+                    />
+
                     {isPresenting ? (
                       <PresentModeToolbar
                         onActionSlotChange={setActionSlotEl}
@@ -166,7 +182,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                         transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                         className={
                           isPresenting
-                            ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-base sm:text-lg [&_.text-2xl]:sm:text-4xl [&_.text-lg]:sm:text-2xl dark:border-zinc-800 dark:bg-zinc-900"
+                            ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl arcade-stage-frame arcade-backdrop text-base sm:text-lg [&_.text-2xl]:sm:text-4xl [&_.text-lg]:sm:text-2xl"
                             : "flex min-h-0 flex-1 flex-col"
                         }
                       >

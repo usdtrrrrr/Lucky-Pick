@@ -106,7 +106,7 @@ export function SlotMachineView({
         </button>
       </ModeTopBarControls>
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-hidden border-b border-zinc-200 bg-zinc-50/70 px-4 py-4 sm:px-5 dark:border-zinc-800 dark:bg-zinc-950/40">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-hidden bg-transparent px-4 py-4 sm:px-5">
         <SlotCabinetFrame
           reels={reels}
           spinRound={spinRound}

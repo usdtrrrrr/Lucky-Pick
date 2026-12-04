@@ -53,10 +53,10 @@ export function HotPotatoArena({
           : { x: 0, y: 0 }
       }
       transition={{ duration: 0.48, ease: "easeInOut" }}
-      className={`relative mx-auto flex h-full min-h-[290px] w-full max-w-[560px] flex-1 items-center justify-center overflow-hidden rounded-xl border bg-white transition-shadow duration-200 dark:bg-zinc-900 ${
+      className={`relative mx-auto flex h-full min-h-[290px] w-full max-w-[560px] flex-1 items-center justify-center overflow-hidden rounded-xl border-2 arcade-floor transition-shadow duration-200 ${
         showRedVignette
           ? "border-rose-500 shadow-[inset_0_0_48px_rgba(225,29,72,0.42)]"
-          : "border-zinc-200 dark:border-zinc-800"
+          : "border-rose-300/70 dark:border-amber-400/25"
       }`}
     >
       <AnimatePresence>

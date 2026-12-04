@@ -41,7 +41,7 @@ export function TeamColumnsGrid({
     <div className="space-y-3">
       {/* Dealt deck indicator during deal */}
       {isDealing && totalCards > 0 ? (
-        <div className="mx-auto flex w-fit items-center gap-2.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="mx-auto flex w-fit items-center gap-2.5 rounded-xl border border-rose-300/60 arcade-floor px-3 py-1.5 shadow-xs dark:border-amber-400/30">
           <div className="relative h-6 w-5" aria-hidden="true">
             <span className="absolute inset-0 translate-x-1 -translate-y-0.5 rounded border border-zinc-400 bg-indigo-900" />
             <span className="relative flex h-full w-full items-center justify-center rounded border border-amber-300 bg-indigo-950 font-mono text-[8px] font-bold text-amber-200">
@@ -62,10 +62,10 @@ export function TeamColumnsGrid({
           return (
             <div
               key={team.teamNumber}
-              className={`relative flex flex-col overflow-hidden rounded-xl border bg-white transition-shadow duration-300 dark:bg-zinc-900 ${
+              className={`relative flex flex-col overflow-hidden rounded-xl border arcade-floor transition-shadow duration-300 ${
                 isComplete
                   ? "border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.28)] ring-1 ring-amber-400/60"
-                  : "border-zinc-200 dark:border-zinc-800"
+                  : "border-rose-300/60 dark:border-amber-400/25"
               }`}
             >
               {/* Draped team banner header */}
@@ -98,7 +98,7 @@ export function TeamColumnsGrid({
                     {team.members.map((member, mIdx) => (
                       <span
                         key={member.id}
-                        className="inline-flex max-w-full items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="inline-flex max-w-full items-center gap-1 rounded border border-rose-200/80 bg-rose-50/75 px-1.5 py-0.5 text-[11px] font-medium text-zinc-900 dark:border-amber-400/20 dark:bg-[#0c0d1c]/70 dark:text-zinc-100"
                       >
                         <span className="font-mono text-[9px] font-bold text-zinc-500">
                           #{mIdx + 1}
@@ -120,7 +120,7 @@ export function TeamColumnsGrid({
                           }
                           animate={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
                           transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                          className="flex items-center gap-2 rounded-lg border border-zinc-200/90 bg-zinc-50/90 px-2.5 py-1.5 text-xs font-semibold text-zinc-900 shadow-2xs dark:border-zinc-800 dark:bg-zinc-950/75 dark:text-zinc-100"
+                          className="flex items-center gap-2 rounded-lg border border-rose-200/80 bg-rose-50/75 px-2.5 py-1.5 text-xs font-semibold text-zinc-900 shadow-2xs dark:border-amber-400/20 dark:bg-[#0c0d1c]/70 dark:text-zinc-100"
                         >
                           <span
                             style={{ backgroundColor: team.accentHex }}

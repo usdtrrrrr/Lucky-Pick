@@ -41,7 +41,6 @@ export function DuckRaceView({
     activeCommentary,
     isSlowMotion,
     isPhotoFinish,
-    totalWeight,
     probabilitiesByItemId,
     lastResult,
     runnerUpItem,
@@ -112,7 +111,7 @@ export function DuckRaceView({
       />
 
       <div
-        className={`flex flex-col border-b border-zinc-200 bg-zinc-50/70 px-5 dark:border-zinc-800 dark:bg-zinc-950/40 ${
+        className={`flex flex-col bg-transparent px-5 ${
           isDenseLayout
             ? "min-h-0 flex-1 gap-3 overflow-hidden py-3"
             : "gap-4 py-6"

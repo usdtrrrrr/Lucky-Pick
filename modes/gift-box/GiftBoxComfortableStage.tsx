@@ -46,7 +46,7 @@ export function GiftBoxComfortableStage({
   onRevealComplete,
 }: GiftBoxComfortableStageProps) {
   return (
-    <div className="flex flex-col gap-6 border-b border-zinc-200 bg-zinc-50/70 px-5 py-7 dark:border-zinc-800 dark:bg-zinc-950/40">
+    <div className="flex flex-col gap-6 bg-transparent px-5 py-7">
       <motion.div
         key={`gift-round-${round}`}
         initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}

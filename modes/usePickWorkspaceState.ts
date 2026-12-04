@@ -68,9 +68,19 @@ export function usePickWorkspaceState(
   );
 
   const [selectedPoolId, setSelectedPoolId] = useState<string | null>(null);
-  const [selectedModeId, setSelectedModeId] = useState<ModeId>(
-    enabledModes[0]?.id ?? "weighted-draw"
-  );
+  const [selectedModeId, setSelectedModeId] = useState<ModeId>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const queryMode = new URLSearchParams(window.location.search).get("mode") as ModeId | null;
+        if (queryMode && enabledModes.some((m) => m.id === queryMode)) {
+          return queryMode;
+        }
+      } catch {
+        // Ignore URL read error
+      }
+    }
+    return enabledModes[0]?.id ?? "weighted-draw";
+  });
 
   const rawActivePool = useMemo(() => {
     if (rawPools.length === 0) return null;

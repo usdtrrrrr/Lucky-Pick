@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Ticket, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ModePickResult, Pool } from "@/types";
@@ -97,99 +97,124 @@ export function PickResultModal({
             transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
             onClick={handleDismiss}
             aria-hidden="true"
-            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-[2px] dark:bg-black/65"
+            className="fixed inset-0 bg-zinc-950/60 backdrop-blur-[3px] dark:bg-black/75"
           />
 
+          {/* Prize Ticket Modal Container */}
           <motion.div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pick-result-modal-title"
             initial={
-              prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.94, y: 12 }
             }
             animate={
               prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }
             }
             exit={
-              prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.96, y: 8 }
             }
             transition={{
-              duration: prefersReducedMotion ? 0 : 0.18,
+              duration: prefersReducedMotion ? 0 : 0.2,
               ease: [0.16, 1, 0.3, 1],
             }}
-            className="relative z-10 w-full max-w-lg rounded-xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+            className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border-4 border-amber-500 bg-[#fffdf8] shadow-2xl dark:border-amber-400 dark:bg-[#111325]"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p
-                  id="pick-result-modal-title"
-                  className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
-                >
-                  {isTeamSplitter ? "Teams Ready" : "Pick Result"}
-                </p>
-                {pool ? (
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {pool.name}
-                  </p>
-                ) : null}
+            {/* Ticket Notches at Header Boundary */}
+            <span
+              aria-hidden="true"
+              className="absolute -left-3 top-[54px] z-20 h-6 w-3 rounded-r-full bg-zinc-950/60 dark:bg-black/75"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute -right-3 top-[54px] z-20 h-6 w-3 rounded-l-full bg-zinc-950/60 dark:bg-black/75"
+            />
+
+            {/* Crimson Ticket Header */}
+            <div className="relative flex items-center justify-between border-b-2 border-dashed border-amber-400/80 bg-gradient-to-r from-rose-800 via-rose-700 to-rose-800 px-5 py-3 text-white">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-400 text-rose-950 shadow-xs">
+                  <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2
+                    id="pick-result-modal-title"
+                    className="font-pixel text-xs tracking-widest text-amber-300 uppercase"
+                  >
+                    ★ PRIZE TICKET · {isTeamSplitter ? "TEAMS READY" : "WINNER"} ★
+                  </h2>
+                  {pool && (
+                    <p className="font-sans text-[11px] text-rose-200 truncate max-w-[240px]">
+                      {pool.name}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleDismiss}
                 aria-label="Close result modal"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/50 bg-rose-900/60 text-rose-200 transition-colors hover:bg-rose-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="my-5">
+            {/* Ticket Body Content */}
+            <div className="p-6 space-y-5">
               {isTeamSplitter && teams.length > 0 ? (
                 <PickResultTeamGrid teams={teams} />
               ) : (
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-5 py-6 text-center dark:border-zinc-800 dark:bg-zinc-950">
-                  <p className="text-3xl font-semibold tracking-tight text-zinc-950 break-words sm:text-4xl dark:text-zinc-50">
+                <div className="relative rounded-2xl border-2 border-amber-500/40 bg-gradient-to-b from-amber-50/60 via-white to-amber-50/40 p-6 text-center shadow-inner dark:border-amber-400/30 dark:from-zinc-950 dark:via-[#161834] dark:to-zinc-950">
+                  <span className="font-pixel text-[11px] font-bold uppercase tracking-widest text-rose-700 dark:text-amber-400">
+                    CONGRATULATIONS
+                  </span>
+                  <p className="my-2 font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-rose-900 break-words drop-shadow-xs dark:text-amber-300">
                     {result.selectedItems.map((item) => item.label).join(", ")}
                   </p>
-                  {rarityTier ? (
-                    <p className="mt-2 font-mono text-xs font-medium text-amber-700 dark:text-amber-400">
-                      Rarity tier: {rarityTier}
-                    </p>
-                  ) : null}
+                  {rarityTier && (
+                    <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      Rarity: {rarityTier}
+                    </span>
+                  )}
                 </div>
               )}
-            </div>
 
-            {confirmDelete ? (
-              <PickDeleteConfirmBanner
-                poolName={pool?.name ?? "list"}
-                isDeleting={isDeleting}
-                onConfirm={() => void handleConfirmDelete()}
-                onCancel={() => setConfirmDelete(false)}
+              {confirmDelete && (
+                <PickDeleteConfirmBanner
+                  poolName={pool?.name ?? "list"}
+                  isDeleting={isDeleting}
+                  onConfirm={() => void handleConfirmDelete()}
+                  onCancel={() => setConfirmDelete(false)}
+                />
+              )}
+
+              <PickResultModalActions
+                pickAgainBtnRef={pickAgainBtnRef}
+                isTeamSplitter={isTeamSplitter}
+                isRangePool={isRangePool}
+                confirmDelete={confirmDelete}
+                hasSelectedIds={selectedIds.length > 0}
+                copied={copied}
+                onPickAgain={() => {
+                  setConfirmDelete(false);
+                  onPickAgain();
+                }}
+                onRemoveAndPickAgain={() => {
+                  setConfirmDelete(false);
+                  onRemoveAndPickAgain(selectedIds);
+                }}
+                onRequestDelete={() => setConfirmDelete(true)}
+                onCopy={() => void handleCopy()}
+                onDismiss={handleDismiss}
               />
-            ) : null}
-
-            <PickResultModalActions
-              pickAgainBtnRef={pickAgainBtnRef}
-              isTeamSplitter={isTeamSplitter}
-              isRangePool={isRangePool}
-              confirmDelete={confirmDelete}
-              hasSelectedIds={selectedIds.length > 0}
-              copied={copied}
-              onPickAgain={() => {
-                setConfirmDelete(false);
-                onPickAgain();
-              }}
-              onRemoveAndPickAgain={() => {
-                setConfirmDelete(false);
-                onRemoveAndPickAgain(selectedIds);
-              }}
-              onRequestDelete={() => setConfirmDelete(true)}
-              onCopy={() => void handleCopy()}
-              onDismiss={handleDismiss}
-            />
+            </div>
           </motion.div>
         </div>
       ) : null}

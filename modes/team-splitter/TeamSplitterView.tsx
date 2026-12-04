@@ -82,7 +82,7 @@ export function TeamSplitterView({
 
       <div
         data-density={densityTier}
-        className={`flex flex-col border-b border-zinc-200 bg-zinc-50/70 px-5 dark:border-zinc-800 dark:bg-zinc-950/40 ${
+        className={`flex flex-col bg-transparent px-5 ${
           densityTier === "dense" ? "gap-3.5 py-4" : "gap-5 py-6"
         }`}
       >
@@ -91,7 +91,7 @@ export function TeamSplitterView({
             <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
               Teams ({TEAM_COUNT_MIN}–{TEAM_COUNT_MAX})
             </span>
-            <div className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-rose-300/60 arcade-floor p-1 dark:border-amber-400/30">
               {TEAM_COUNTS.map((count) => {
                 const active = teamCount === count;
                 return (
@@ -103,8 +103,8 @@ export function TeamSplitterView({
                     onClick={() => setTeamCount(count)}
                     className={`h-7 min-w-[28px] rounded-md px-2 font-mono text-xs font-medium tabular-nums transition-colors ${
                       active
-                        ? "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950"
-                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        ? "bg-rose-600 text-white shadow-xs dark:bg-amber-400 dark:text-zinc-950"
+                        : "text-zinc-700 hover:bg-rose-200/50 dark:text-zinc-200 dark:hover:bg-amber-400/15"
                     }`}
                   >
                     {count}

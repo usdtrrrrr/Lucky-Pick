@@ -76,7 +76,7 @@ export function GiftBoxDenseGrid({
   const isLegendaryWin = winningTier === "Legendary";
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-b border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent p-3">
       <div
         ref={ref}
         className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"

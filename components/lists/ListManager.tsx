@@ -1,8 +1,10 @@
+// components/lists/ListManager.tsx — Arcade Roster Board with marquee headings, ink panels, and chunky buttons
 "use client";
 
 import { AlertCircle, Plus } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { type FormEvent, useMemo, useState } from "react";
+import { Button, Chip, MarqueePlate } from "@/components/ui";
 import { usePools } from "@/hooks";
 import { ListDetailPanel } from "./ListDetailPanel";
 import { ListSidebar } from "./ListSidebar";
@@ -59,58 +61,56 @@ export function ListManager() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex flex-1 flex-col gap-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 text-balance dark:text-zinc-50">
-              List Manager
+        {/* Roster Board Marquee Heading */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b-2 border-rose-800/40 pb-4 dark:border-rose-950">
+          <div className="space-y-1.5">
+            <MarqueePlate
+              title="ROSTER BOARD"
+              subtitle="POOLS & WEIGHTS"
+              size="sm"
+              bulbCount={6}
+            />
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
+              Quản Lý Danh Sách Bốc Thăm
             </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Create, organize, and weight your pick lists. Changes persist
-              automatically in this browser.
+            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+              Thiết lập danh sách lựa chọn và điều chỉnh trọng số trúng giải.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span className="font-mono tabular-nums">
-              {pools.length} {pools.length === 1 ? "list" : "lists"}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              {totalItemsCount} total{" "}
-              {totalItemsCount === 1 ? "item" : "items"}
-            </span>
+          <div className="flex items-center gap-2">
+            <Chip variant="gold" size="md">
+              {pools.length} ROSTERS
+            </Chip>
+            <Chip variant="ticket" size="md">
+              {totalItemsCount} ITEMS
+            </Chip>
           </div>
         </div>
 
         {error ? (
           <div
             role="alert"
-            className="flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+            className="flex items-center gap-2.5 rounded-xl border-2 border-rose-800 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-xs dark:bg-rose-950/40 dark:text-rose-300"
           >
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
             <span>{error}</span>
           </div>
         ) : null}
 
         {isLoading ? (
-          <div className="grid min-h-[480px] overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[280px_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="space-y-3 border-b border-zinc-200 p-4 lg:border-b-0 lg:border-r dark:border-zinc-800">
-              <div className="h-8 w-full animate-pulse rounded-md bg-zinc-200/70 dark:bg-zinc-800" />
-              <div className="h-9 w-full animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/60" />
-              <div className="h-9 w-5/6 animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800/60" />
+          <div className="grid min-h-[480px] overflow-hidden rounded-2xl border-4 border-rose-800 bg-[#fffdfa] lg:grid-cols-[290px_minmax(0,1fr)] dark:border-rose-950 dark:bg-[#0c0d1c]">
+            <div className="space-y-3 border-b border-rose-200 p-4 lg:border-b-0 lg:border-r lg:border-amber-500/30 dark:border-zinc-800">
+              <div className="h-8 w-full animate-pulse rounded-xl bg-zinc-200/70 dark:bg-zinc-800" />
+              <div className="h-10 w-full animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800/60" />
             </div>
             <div className="space-y-4 p-5">
-              <div className="h-6 w-48 animate-pulse rounded bg-zinc-200/70 dark:bg-zinc-800" />
-              <div className="h-10 w-full animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800/60" />
-              <div className="space-y-2.5 pt-2">
-                <div className="h-11 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/50" />
-                <div className="h-11 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/50" />
-                <div className="h-11 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/50" />
-              </div>
+              <div className="h-7 w-48 animate-pulse rounded-xl bg-zinc-200/70 dark:bg-zinc-800" />
+              <div className="h-10 w-full animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800/60" />
             </div>
           </div>
         ) : (
-          <div className="grid min-h-[520px] overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[280px_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="grid min-h-[520px] overflow-hidden rounded-2xl border-4 border-rose-800 bg-[#fffdfa] shadow-2xl lg:grid-cols-[290px_minmax(0,1fr)] dark:border-rose-950 dark:bg-[#0c0d1c]">
             <ListSidebar
               pools={pools}
               selectedPoolId={activePool?.id ?? null}
@@ -134,35 +134,44 @@ export function ListManager() {
                 onRemoveItem={removeItem}
               />
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                  Create your first list
-                </h2>
-                <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
-                  Start a pool of choices, then add items individually or paste
-                  them one per line with optional weights.
-                </p>
+              /* Playful Arcade Empty State */
+              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center space-y-4">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-amber-500 bg-amber-400/20 text-amber-400 shadow-md">
+                  <span className="font-pixel text-2xl font-bold">★ 00</span>
+                </div>
+                <div>
+                  <span className="font-pixel text-xs tracking-widest text-amber-500 dark:text-amber-400 uppercase">
+                    READY PLAYER ONE
+                  </span>
+                  <h2 className="font-display text-2xl font-extrabold text-zinc-950 dark:text-zinc-50">
+                    Tạo Danh Sách Đầu Tiên Của Bạn
+                  </h2>
+                  <p className="mt-1 max-w-sm text-xs text-zinc-600 dark:text-zinc-400">
+                    Bắt đầu với một nhóm ứng viên hoặc học sinh để đưa vào máy bốc thăm arcade.
+                  </p>
+                </div>
                 <form
                   onSubmit={handleQuickCreate}
-                  className="mt-6 flex w-full max-w-sm items-center gap-2"
+                  className="flex w-full max-w-sm items-center gap-2"
                 >
                   <input
                     type="text"
                     value={quickListName}
                     onChange={(event) => setQuickListName(event.target.value)}
-                    placeholder="e.g. Team Standup Order"
+                    placeholder="Ví dụ: Danh sách Lớp 10A1"
                     aria-label="First list name"
                     required
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400"
+                    className="h-10 min-w-0 flex-1 rounded-xl border-2 border-zinc-300 bg-white px-3.5 text-xs font-semibold text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:border-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
                   />
-                  <button
+                  <Button
                     type="submit"
+                    variant="primary"
+                    size="md"
                     disabled={!quickListName.trim()}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                    icon={<Plus className="h-4 w-4" aria-hidden="true" />}
                   >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Create</span>
-                  </button>
+                    Tạo
+                  </Button>
                 </form>
               </div>
             )}

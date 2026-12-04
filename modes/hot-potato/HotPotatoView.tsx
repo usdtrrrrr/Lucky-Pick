@@ -82,7 +82,7 @@ export function HotPotatoView({
         </button>
       </ModeTopBarControls>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden border-b border-zinc-200 bg-zinc-50/70 px-4 py-3 sm:px-5 sm:py-4 dark:border-zinc-800 dark:bg-zinc-950/40">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-transparent px-4 py-3 sm:px-5 sm:py-4">
         <HotPotatoArena
           seats={seats}
           activeSeatIndex={activeSeatIndex}

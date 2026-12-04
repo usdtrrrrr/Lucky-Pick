@@ -60,7 +60,7 @@ export function DuckDenseTrack({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      <div className="relative flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-sky-50/70 p-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+      <div className="relative flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border-2 border-rose-300/70 arcade-floor p-2 dark:border-rose-900/50">
         <div
           ref={ref}
           className="relative flex min-h-0 w-full flex-1 flex-col justify-center overflow-hidden"
@@ -112,7 +112,7 @@ export function DuckDenseTrack({
 
       <aside
         aria-label="Live top 5 leaderboard"
-        className="flex shrink-0 flex-col justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-3 md:w-60 dark:border-zinc-800 dark:bg-zinc-900"
+        className="flex shrink-0 flex-col justify-between gap-2 rounded-xl border-2 border-amber-500/40 arcade-floor p-3 md:w-60 dark:border-amber-400/30"
       >
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-800">

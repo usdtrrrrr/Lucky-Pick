@@ -91,12 +91,12 @@ export function SpinWheelView({
 
       <div
         ref={stageRef}
-        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden border-b border-zinc-200 bg-zinc-50/70 px-4 py-3 sm:px-5 sm:py-4 dark:border-zinc-800 dark:bg-zinc-950/40"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-transparent px-4 py-3 sm:px-5 sm:py-4"
       >
         {isDenseWheel ? (
           <div
             aria-live="polite"
-            className="flex min-h-[54px] w-full max-w-md shrink-0 flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-center shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+            className="flex min-h-[54px] w-full max-w-md shrink-0 flex-col items-center justify-center rounded-xl border-2 border-amber-500/50 bg-[#fffdfa]/90 px-4 py-2 text-center shadow-xs dark:border-amber-400/40 dark:bg-[#121428]/90"
           >
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
               {pointerSlice ? (

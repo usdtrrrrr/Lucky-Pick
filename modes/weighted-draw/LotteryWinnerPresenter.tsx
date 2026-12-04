@@ -26,7 +26,7 @@ export function LotteryWinnerPresenter({
   const leadIndex = leadWinner ? items.findIndex((i) => i.id === leadWinner.id) : 0;
 
   return (
-    <div className="flex min-w-[210px] flex-col items-center justify-center rounded-2xl border border-zinc-200 bg-white/95 px-4 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/95">
+    <div className="flex min-w-[210px] flex-col items-center justify-center rounded-2xl border border-rose-300/60 arcade-floor px-4 py-4 shadow-sm dark:border-amber-400/30">
       <AnimatePresence mode="wait">
         {isRolling ? (
           <motion.div

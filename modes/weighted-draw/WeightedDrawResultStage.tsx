@@ -22,7 +22,7 @@ export function WeightedDrawResultStage({
   prefersReducedMotion,
 }: WeightedDrawResultStageProps) {
   return (
-    <div className="border-b border-zinc-200 bg-zinc-50/70 px-5 py-6 dark:border-zinc-800 dark:bg-zinc-950/40">
+    <div className="bg-transparent px-5 py-6">
       <LotteryBlowerStage
         items={items}
         isRolling={isRolling}

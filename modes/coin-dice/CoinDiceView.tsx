@@ -97,7 +97,7 @@ export function CoinDiceView({
           itemCount={pool.items.length}
         />
       ) : (
-        <div className="flex flex-col items-center gap-5 border-b border-zinc-200 bg-zinc-50/70 px-5 py-6 dark:border-zinc-800 dark:bg-zinc-950/40">
+        <div className="flex flex-col items-center gap-5 bg-transparent px-5 py-6">
           <CoinDiceFeltTable
             phase={phase}
             prefersReducedMotion={prefersReducedMotion}

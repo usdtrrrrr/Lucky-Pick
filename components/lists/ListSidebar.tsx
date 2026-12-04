@@ -1,8 +1,10 @@
+// components/lists/ListSidebar.tsx — Arcade ink panel sidebar for roster management with chunky buttons
 "use client";
 
 import { Hash, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { type FormEvent, useState } from "react";
+import { Button, Chip } from "@/components/ui";
 import type { Pool, RangePoolConfig } from "@/types";
 import { ListSidebarItem } from "./ListSidebarItem";
 import { NewListForm } from "./NewListForm";
@@ -65,52 +67,57 @@ export function ListSidebar({
   }
 
   async function handleConfirmDelete(id: string) {
-    const deleted = await onDelete(id);
-    if (deleted) setConfirmDeleteId(null);
+    const success = await onDelete(id);
+    if (success) {
+      setConfirmDeleteId(null);
+      if (selectedPoolId === id) {
+        const remaining = pools.filter((p) => p.id !== id);
+        if (remaining.length > 0) {
+          onSelect(remaining[0].id);
+        }
+      }
+    }
   }
 
   return (
-    <aside className="flex flex-col border-b border-zinc-200 bg-zinc-50/70 lg:border-b-0 lg:border-r dark:border-zinc-800 dark:bg-zinc-900/40">
-      <div className="space-y-2.5 border-b border-zinc-200 px-4 py-3.5 dark:border-zinc-800">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            Lists
-          </h2>
-          <span className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-            {pools.length}
+    <aside className="flex flex-col border-b-2 border-rose-800 bg-[#fffdfa] lg:border-b-0 lg:border-r-2 lg:border-rose-800 dark:border-rose-950 dark:bg-[#0c0d1c]">
+      {/* Sidebar Header with Arcade Marquee title */}
+      <div className="flex flex-col gap-3 border-b-2 border-rose-800/40 bg-rose-50/40 p-4 dark:border-rose-950 dark:bg-zinc-950/70">
+        <div className="flex items-center justify-between">
+          <span className="font-pixel text-xs tracking-wider text-rose-800 dark:text-amber-300 uppercase">
+            ROSTER DIRECTORY
           </span>
+          <Chip variant="gold" size="sm">
+            {pools.length}
+          </Chip>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => {
               setCreateMode((prev) => (prev === "list" ? "none" : "list"));
               setEditingId(null);
               setConfirmDeleteId(null);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
+            icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>New list</span>
-          </button>
+            New List
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant={createMode === "range" ? "gold" : "secondary"}
+            size="sm"
             onClick={() => {
               setCreateMode((prev) => (prev === "range" ? "none" : "range"));
               setEditingId(null);
               setConfirmDeleteId(null);
             }}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
-              createMode === "range"
-                ? "border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-300"
-                : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
-            }`}
+            icon={<Hash className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Hash className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>New number range</span>
-          </button>
+            Number Range
+          </Button>
         </div>
       </div>
 
@@ -141,13 +148,13 @@ export function ListSidebar({
         ) : null}
       </AnimatePresence>
 
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="flex-1 overflow-y-auto p-2.5">
         {pools.length === 0 ? (
-          <div className="px-3 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-            No lists yet. Create one to start adding items.
+          <div className="px-3 py-8 text-center text-xs text-zinc-500 font-mono dark:text-zinc-400">
+            NO ROSTERS SAVED. CLICK NEW LIST ABOVE.
           </div>
         ) : (
-          <ul className="space-y-1" role="list">
+          <ul className="space-y-1.5" role="list">
             <AnimatePresence initial={false}>
               {pools.map((pool) => (
                 <ListSidebarItem

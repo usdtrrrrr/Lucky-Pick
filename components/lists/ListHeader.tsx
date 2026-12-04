@@ -3,6 +3,7 @@
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import { Button, Chip } from "@/components/ui";
 import type { Pool } from "@/types";
 
 interface ListHeaderProps {
@@ -109,17 +110,17 @@ export function ListHeader({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2">
-              <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              <h2 className="truncate font-display text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
                 {pool.name}
               </h2>
               {pool.kind === "range" ? (
-                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 whitespace-nowrap shrink-0 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Chip variant="ticket" size="sm">
                   Range
-                </span>
+                </Chip>
               ) : null}
             </div>
             {pool.description ? (
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {pool.description}
               </p>
             ) : null}
@@ -150,46 +151,46 @@ export function ListHeader({
           <div className="flex items-center gap-2 shrink-0">
             {isConfirmingDelete ? (
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                  Delete this list?
+                <span className="text-xs font-bold text-rose-700 dark:text-rose-400">
+                  Delete list?
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="danger"
+                  size="sm"
                   onClick={() => void onDeletePool(pool.id)}
-                  className="h-8 rounded-md bg-rose-600 px-3 text-xs font-medium text-white hover:bg-rose-700 whitespace-nowrap"
                 >
                   Confirm
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setIsConfirmingDelete(false)}
-                  className="h-8 rounded-md border border-zinc-200 px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 whitespace-nowrap dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             ) : (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     setMetaName(pool.name);
                     setMetaDescription(pool.description ?? "");
                     setIsEditingMeta(true);
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 whitespace-nowrap dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                  icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
                 >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Rename</span>
-                </button>
-                <button
-                  type="button"
+                  Rename
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setIsConfirmingDelete(true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50 whitespace-nowrap dark:border-zinc-700 dark:bg-zinc-900 dark:text-rose-400 dark:hover:border-rose-900/60 dark:hover:bg-rose-950/40"
+                  icon={<Trash2 className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />}
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Delete</span>
-                </button>
+                  Delete
+                </Button>
               </>
             )}
           </div>

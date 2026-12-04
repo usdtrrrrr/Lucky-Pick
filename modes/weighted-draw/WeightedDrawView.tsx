@@ -32,7 +32,6 @@ export function WeightedDrawView({
   );
 
   const {
-    totalWeight,
     probabilitiesByItemId,
     maxDrawCount,
     clampedDrawCount,

@@ -41,6 +41,7 @@ export {
   listModes,
   registerMode,
 } from "./registry";
+export { ModeIcon } from "./ModeIcon";
 export * from "./claw-machine";
 export * from "./coin-dice";
 export * from "./digit-roller";

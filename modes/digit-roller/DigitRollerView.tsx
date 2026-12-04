@@ -80,7 +80,7 @@ export function DigitRollerView({
 
       <div
         data-density={densityTier}
-        className={`flex flex-col items-center gap-5 border-b border-zinc-200 bg-zinc-100/70 px-5 dark:border-zinc-800 dark:bg-zinc-950/50 ${
+        className={`flex flex-col items-center gap-5 bg-transparent px-5 ${
           densityTier === "dense" ? "py-6" : "py-8"
         }`}
       >
