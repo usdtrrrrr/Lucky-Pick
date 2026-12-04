@@ -4,6 +4,7 @@
 import { motion, type MotionValue } from "motion/react";
 import { describeSlicePath, type WheelSlice } from "./spin-wheel.logic";
 import { SpinWheelFlapper } from "./SpinWheelFlapper";
+import { SpinWheelOuterRim } from "./SpinWheelOuterRim";
 import { SpinWheelStand } from "./SpinWheelStand";
 
 interface SpinWheelSvgProps {
@@ -18,12 +19,9 @@ interface SpinWheelSvgProps {
 }
 
 const CENTER = 160;
-const OUTER_RIM_RADIUS = 154;
-const BULB_RADIUS = 148;
 const PEG_RADIUS = 140;
 const SLICE_RADIUS = 136;
 const LABEL_RADIUS = 88;
-const LED_ANGLES = Array.from({ length: 16 }, (_, idx) => idx * 22.5);
 
 function truncateLabel(label: string, sweepAngle: number): string {
   const maxChars = sweepAngle >= 60 ? 14 : sweepAngle >= 32 ? 10 : 7;
@@ -64,46 +62,7 @@ export function SpinWheelSvg({
         isSpinning={isSpinning}
         prefersReducedMotion={prefersReducedMotion}
       />
-
-      {/* Static outer gold rim & chasing LED bulbs */}
-      <svg
-        viewBox="0 0 320 320"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
-      >
-        <defs>
-          <linearGradient id="wheel-gold-rim" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#fde68a" />
-            <stop offset="45%" stopColor="#d97706" />
-            <stop offset="100%" stopColor="#92400e" />
-          </linearGradient>
-        </defs>
-        <circle
-          cx={CENTER}
-          cy={CENTER}
-          r={OUTER_RIM_RADIUS}
-          fill="none"
-          stroke="url(#wheel-gold-rim)"
-          strokeWidth="12"
-        />
-        {LED_ANGLES.map((angle, i) => {
-          const rad = ((angle - 90) * Math.PI) / 180;
-          const bx = CENTER + BULB_RADIUS * Math.cos(rad);
-          const by = CENTER + BULB_RADIUS * Math.sin(rad);
-          return (
-            <circle
-              key={`bulb-${angle}`}
-              cx={bx}
-              cy={by}
-              r={isSpinning ? 2.6 : 2.3}
-              style={{ animationDelay: `${i * 0.08}s` }}
-              className={`lp-bulb ${
-                winningItemId ? "fill-amber-200" : "fill-amber-100"
-              }`}
-            />
-          );
-        })}
-      </svg>
+      <SpinWheelOuterRim isSpinning={isSpinning} hasWinner={Boolean(winningItemId)} />
 
       {/* Rotating wheel body */}
       <motion.div

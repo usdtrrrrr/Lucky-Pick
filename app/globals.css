@@ -73,6 +73,40 @@
   }
 }
 
+@keyframes lp-flap-fold-top {
+  0% {
+    transform: perspective(360px) rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: perspective(360px) rotateX(-92deg);
+    filter: brightness(0.62);
+  }
+}
+
+@keyframes lp-flap-unfold-bottom {
+  0% {
+    transform: perspective(360px) rotateX(92deg);
+    filter: brightness(0.72);
+  }
+  100% {
+    transform: perspective(360px) rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+@keyframes lp-flap-lock-flash {
+  0% {
+    opacity: 0.9;
+  }
+  45% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .lp-shimmer-sweep {
   animation: lp-shimmer 1.8s ease-in-out infinite;
 }
@@ -91,11 +125,30 @@
   animation: lp-bulb-chase 1s ease-in-out infinite;
 }
 
+.lp-flap-top-fold {
+  transform-origin: bottom center;
+  backface-visibility: hidden;
+  animation: lp-flap-fold-top 85ms ease-in forwards;
+}
+
+.lp-flap-bottom-unfold {
+  transform-origin: top center;
+  backface-visibility: hidden;
+  animation: lp-flap-unfold-bottom 95ms ease-out forwards;
+}
+
+.lp-flap-lock-flash {
+  animation: lp-flap-lock-flash 380ms ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lp-shimmer-sweep,
   .lp-coin-3d,
   .lp-die-3d,
-  .lp-bulb {
+  .lp-bulb,
+  .lp-flap-top-fold,
+  .lp-flap-bottom-unfold,
+  .lp-flap-lock-flash {
     animation: none !important;
   }
 }

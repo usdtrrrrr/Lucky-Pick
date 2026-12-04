@@ -3,11 +3,9 @@
 import { Hash } from "lucide-react";
 import { motion } from "motion/react";
 import { type FormEvent, useMemo, useState } from "react";
-import {
-  parseExcludedNumbersInput,
-  previewRangePool,
-} from "@/lib/lists/range-pool";
+import { evaluateRangeFormDraft } from "@/lib/lists/range-pool-preview";
 import type { Pool, RangePoolConfig } from "@/types";
+import { RangeParametersFields } from "./RangeParametersFields";
 
 interface NewRangeFormProps {
   onCreateRange: (
@@ -17,15 +15,6 @@ interface NewRangeFormProps {
   ) => Promise<Pool | null>;
   onCreated: (pool: Pool) => void;
   onCancel: () => void;
-}
-
-function parseStrictInt(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^-?\d+$/.test(trimmed)) {
-    return null;
-  }
-  const value = Number(trimmed);
-  return Number.isSafeInteger(value) ? value : null;
 }
 
 export function NewRangeForm({
@@ -42,68 +31,22 @@ export function NewRangeForm({
   const [excludedInput, setExcludedInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const draftEvaluation = useMemo(() => {
-    const min = parseStrictInt(minInput);
-    const max = parseStrictInt(maxInput);
-    const step = parseStrictInt(stepInput);
-    const padWidth = padInput.trim() === "" ? 0 : parseStrictInt(padInput);
-    const { numbers: excludedNumbers, invalidTokens } =
-      parseExcludedNumbersInput(excludedInput);
-
-    if (min === null || max === null || step === null || padWidth === null) {
-      return {
-        config: null,
-        error: "Min, max, step, and pad width must be valid integers.",
-        count: 0,
-        sampleLabels: [] as string[],
-        lastLabel: null as string | null,
-      };
-    }
-
-    if (invalidTokens.length > 0) {
-      return {
-        config: null,
-        error: `Invalid excluded integer: ${invalidTokens[0]}`,
-        count: 0,
-        sampleLabels: [] as string[],
-        lastLabel: null as string | null,
-      };
-    }
-
-    const config: RangePoolConfig = {
-      min,
-      max,
-      step,
-      ...(excludedNumbers.length > 0 ? { excludedNumbers } : {}),
-      ...(padWidth > 0 ? { padWidth } : {}),
-    };
-    const preview = previewRangePool(config, 5);
-    return {
-      config: preview.valid ? config : null,
-      error: preview.error,
-      count: preview.count,
-      sampleLabels: preview.sampleLabels,
-      lastLabel: preview.lastLabel,
-    };
-  }, [excludedInput, maxInput, minInput, padInput, stepInput]);
+  const draftEvaluation = useMemo(
+    () =>
+      evaluateRangeFormDraft(
+        { minInput, maxInput, stepInput, padInput, excludedInput },
+        5
+      ),
+    [excludedInput, maxInput, minInput, padInput, stepInput]
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim() || !draftEvaluation.config || isSubmitting) {
-      return;
-    }
-
+    if (!name.trim() || !draftEvaluation.config || isSubmitting) return;
     setIsSubmitting(true);
-    const created = await onCreateRange(
-      name,
-      draftEvaluation.config,
-      description
-    );
+    const created = await onCreateRange(name, draftEvaluation.config, description);
     setIsSubmitting(false);
-
-    if (created) {
-      onCreated(created);
-    }
+    if (created) onCreated(created);
   }
 
   return (
@@ -122,10 +65,7 @@ export function NewRangeForm({
       </div>
 
       <div className="space-y-1">
-        <label
-          htmlFor="new-range-name"
-          className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-        >
+        <label htmlFor="new-range-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Range name
         </label>
         <input
@@ -141,10 +81,7 @@ export function NewRangeForm({
       </div>
 
       <div className="space-y-1">
-        <label
-          htmlFor="new-range-desc"
-          className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-        >
+        <label htmlFor="new-range-desc" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Description (optional)
         </label>
         <input
@@ -157,98 +94,24 @@ export function NewRangeForm({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <label
-            htmlFor="new-range-min"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Min
-          </label>
-          <input
-            id="new-range-min"
-            type="number"
-            step={1}
-            value={minInput}
-            onChange={(event) => setMinInput(event.target.value)}
-            className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs tabular-nums text-zinc-950 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-emerald-400"
-          />
-        </div>
-        <div className="space-y-1">
-          <label
-            htmlFor="new-range-max"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Max
-          </label>
-          <input
-            id="new-range-max"
-            type="number"
-            step={1}
-            value={maxInput}
-            onChange={(event) => setMaxInput(event.target.value)}
-            className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs tabular-nums text-zinc-950 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-emerald-400"
-          />
-        </div>
-        <div className="space-y-1">
-          <label
-            htmlFor="new-range-step"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Step
-          </label>
-          <input
-            id="new-range-step"
-            type="number"
-            min={1}
-            step={1}
-            value={stepInput}
-            onChange={(event) => setStepInput(event.target.value)}
-            className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs tabular-nums text-zinc-950 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-emerald-400"
-          />
-        </div>
-        <div className="space-y-1">
-          <label
-            htmlFor="new-range-pad"
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Zero-pad
-          </label>
-          <input
-            id="new-range-pad"
-            type="number"
-            min={0}
-            max={12}
-            step={1}
-            value={padInput}
-            onChange={(event) => setPadInput(event.target.value)}
-            className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs tabular-nums text-zinc-950 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-emerald-400"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <label
-          htmlFor="new-range-excluded"
-          className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-        >
-          Exclude numbers (optional)
-        </label>
-        <input
-          id="new-range-excluded"
-          type="text"
-          value={excludedInput}
-          onChange={(event) => setExcludedInput(event.target.value)}
-          placeholder="e.g. 13, 27"
-          className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs text-zinc-950 placeholder:font-sans placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400"
-        />
-      </div>
+      <RangeParametersFields
+        idPrefix="new-range"
+        variant="compact"
+        minInput={minInput}
+        maxInput={maxInput}
+        stepInput={stepInput}
+        padInput={padInput}
+        excludedInput={excludedInput}
+        onMinChange={setMinInput}
+        onMaxChange={setMaxInput}
+        onStepChange={setStepInput}
+        onPadChange={setPadInput}
+        onExcludedChange={setExcludedInput}
+      />
 
       <div className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950">
         {draftEvaluation.error ? (
-          <p className="font-medium text-rose-600 dark:text-rose-400">
-            {draftEvaluation.error}
-          </p>
+          <p className="font-medium text-rose-600 dark:text-rose-400">{draftEvaluation.error}</p>
         ) : (
           <div className="space-y-1">
             <p className="font-mono font-medium tabular-nums text-zinc-900 dark:text-zinc-100">

@@ -1,7 +1,7 @@
-// modes/PickTopBar.tsx — Compact top control bar with list dropdown, mode popover trigger, history, and present actions
+// modes/PickTopBar.tsx — Compact top control bar with list dropdown, mode popover trigger, pool drawer toggle, and present actions
 "use client";
 
-import { ChevronDown, History, Maximize2, RotateCcw } from "lucide-react";
+import { ChevronDown, List, Maximize2, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import type { ModeId, Pool } from "@/types";
 import type { ModeModule } from "./mode-module.interface";
@@ -13,13 +13,13 @@ interface PickTopBarProps {
   excludedCount: number;
   enabledModes: ModeModule[];
   activeMode: ModeModule | null;
-  recordsCount: number;
-  isHistoryOpen: boolean;
+  poolItemCount: number;
+  isPoolDrawerOpen: boolean;
   canPresent: boolean;
   onSelectPool: (poolId: string) => void;
   onSelectMode: (modeId: ModeId) => void;
   onRestoreExcluded: () => void;
-  onToggleHistory: () => void;
+  onTogglePoolDrawer: () => void;
   onEnterPresent: () => void;
 }
 
@@ -29,13 +29,13 @@ export function PickTopBar({
   excludedCount,
   enabledModes,
   activeMode,
-  recordsCount,
-  isHistoryOpen,
+  poolItemCount,
+  isPoolDrawerOpen,
   canPresent,
   onSelectPool,
   onSelectMode,
   onRestoreExcluded,
-  onToggleHistory,
+  onTogglePoolDrawer,
   onEnterPresent,
 }: PickTopBarProps) {
   return (
@@ -100,18 +100,18 @@ export function PickTopBar({
       <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
-          onClick={onToggleHistory}
-          aria-expanded={isHistoryOpen}
+          onClick={onTogglePoolDrawer}
+          aria-expanded={isPoolDrawerOpen}
           className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0 dark:focus-visible:outline-emerald-400 ${
-            isHistoryOpen
+            isPoolDrawerOpen
               ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200"
               : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50"
           }`}
         >
-          <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>History</span>
+          <List className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Pool</span>
           <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-            {recordsCount}
+            {poolItemCount}
           </span>
         </button>
 

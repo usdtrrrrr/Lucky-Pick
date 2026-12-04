@@ -18,13 +18,11 @@ export type RangeValidationResult =
   | RangeValidationSuccess
   | RangeValidationFailure;
 
-export interface RangePreviewSummary {
-  valid: boolean;
-  error: string | null;
-  count: number;
-  sampleLabels: string[];
-  lastLabel: string | null;
-}
+export {
+  parseExcludedNumbersInput,
+  previewRangePool,
+  type RangePreviewSummary,
+} from "./range-pool-preview";
 
 export function isRangePool(pool: Pool): boolean {
   return pool.kind === "range" && pool.range !== undefined;
@@ -165,73 +163,4 @@ export function materializeRangeItems(config: RangePoolConfig): PoolItem[] {
     label: formatRangeNumber(value, padWidth),
     weight: 1,
   }));
-}
-
-export function parseExcludedNumbersInput(raw: string): {
-  numbers: number[];
-  invalidTokens: string[];
-} {
-  const tokens = raw
-    .split(/[\s,;]+/)
-    .map((token) => token.trim())
-    .filter((token) => token.length > 0);
-
-  const numbers: number[] = [];
-  const seen = new Set<number>();
-  const invalidTokens: string[] = [];
-
-  for (const token of tokens) {
-    if (!/^-?\d+$/.test(token)) {
-      invalidTokens.push(token);
-      continue;
-    }
-    const parsed = Number(token);
-    if (!Number.isSafeInteger(parsed)) {
-      invalidTokens.push(token);
-      continue;
-    }
-    if (!seen.has(parsed)) {
-      seen.add(parsed);
-      numbers.push(parsed);
-    }
-  }
-
-  return {
-    numbers: numbers.sort((a, b) => a - b),
-    invalidTokens,
-  };
-}
-
-export function previewRangePool(
-  config: RangePoolConfig,
-  sampleLimit = 6
-): RangePreviewSummary {
-  const validation = validateRangeConfig(config);
-  if (!validation.valid) {
-    return {
-      valid: false,
-      error: validation.error,
-      count: 0,
-      sampleLabels: [],
-      lastLabel: null,
-    };
-  }
-
-  const values = generateRangeValues(validation.config);
-  const { padWidth } = validation.config;
-  const sampleLabels = values
-    .slice(0, sampleLimit)
-    .map((value) => formatRangeNumber(value, padWidth));
-  const lastLabel =
-    values.length > sampleLimit
-      ? formatRangeNumber(values[values.length - 1], padWidth)
-      : null;
-
-  return {
-    valid: true,
-    error: null,
-    count: values.length,
-    sampleLabels,
-    lastLabel,
-  };
 }

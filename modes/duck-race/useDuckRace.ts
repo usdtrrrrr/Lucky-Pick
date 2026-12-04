@@ -3,54 +3,27 @@
 
 import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ModePickResult, PoolItem } from "@/types";
-import type { ModeRendererProps } from "../mode-module.interface";
+import type { ModePickResult } from "@/types";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
   buildDuckRaceLanes,
   computeDuckRaceProbabilities,
-  type DuckLane,
   type DuckRacePlan,
-  type RaceCommentaryEvent,
 } from "./duck-race.logic";
 import {
-  COUNTDOWN_STEP_MS,
+  scheduleDuckCountdown,
+  type DuckRacePhase,
+  type UseDuckRaceOptions,
+  type UseDuckRaceResult,
+} from "./duck-race-countdown";
+import {
   createDuckRacePlan,
   evaluateRaceFrame,
   mapElapsedToRaceProgress,
   PHOTO_FINISH_MS,
 } from "./duck-race-script";
 
-export type DuckRacePhase =
-  | "ready"
-  | "countdown"
-  | "racing"
-  | "photo-finish"
-  | "finished";
-
-export interface UseDuckRaceOptions extends ModeRendererProps {
-  onTick?: () => void;
-}
-
-export interface UseDuckRaceResult {
-  phase: DuckRacePhase;
-  countdown: 3 | 2 | 1 | null;
-  lanes: DuckLane[];
-  positionsByItemId: Record<string, number>;
-  leaderId: string | null;
-  rankings: DuckLane[];
-  activeCommentary: RaceCommentaryEvent | null;
-  isSlowMotion: boolean;
-  isPhotoFinish: boolean;
-  totalWeight: number;
-  probabilitiesByItemId: Record<string, number>;
-  lastResult: ModePickResult | null;
-  runnerUpItem: PoolItem | null;
-  finishGapSeconds: number | null;
-  leadChangesCount: number;
-  prefersReducedMotion: boolean;
-  startRace: () => void;
-}
+export type { DuckRacePhase, UseDuckRaceOptions, UseDuckRaceResult };
 
 export function useDuckRace({
   pool,
@@ -181,22 +154,16 @@ export function useDuckRace({
     setCountdown(3);
     onTickRef.current?.();
 
-    const steps: Array<[number, 2 | 1 | "go"]> = [
-      [COUNTDOWN_STEP_MS, 2],
-      [COUNTDOWN_STEP_MS * 2, 1],
-      [COUNTDOWN_STEP_MS * 3, "go"],
-    ];
-    for (const [delay, next] of steps) {
-      scheduleTimeout(() => {
-        if (activeRunIdRef.current !== runId) return;
-        if (next === "go") {
-          beginRaceAnimation(plan, runId);
-        } else {
-          setCountdown(next);
-          onTickRef.current?.();
-        }
-      }, delay);
-    }
+    scheduleDuckCountdown(
+      runId,
+      (id) => activeRunIdRef.current === id,
+      scheduleTimeout,
+      (step) => {
+        setCountdown(step);
+        onTickRef.current?.();
+      },
+      () => beginRaceAnimation(plan, runId)
+    );
   }, [
     beginRaceAnimation,
     clearTimers,

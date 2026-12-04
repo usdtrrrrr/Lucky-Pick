@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  applyItemPatch,
-  buildNewPoolItems,
-  type PoolItemDraft,
-  type PoolItemPatch,
+import type {
+  PoolItemDraft,
+  PoolItemPatch,
 } from "@/lib/lists/pool-item-mutations";
 import { getRepositories } from "@/lib/repositories";
 import type { Pool, PoolItem, RangePoolConfig } from "@/types";
 import { useAuth } from "./useAuth";
+import { usePoolItemActions } from "./usePoolItemActions";
+import { usePoolRangeActions } from "./usePoolRangeActions";
 
 export type { PoolItemDraft, PoolItemPatch };
 
@@ -109,102 +109,8 @@ export function usePools(): UsePoolsResult {
     [ownerId]
   );
 
-  const createRangePool = useCallback(
-    async (
-      name: string,
-      range: RangePoolConfig,
-      description?: string
-    ): Promise<Pool | null> => {
-      const trimmedName = name.trim();
-      if (!trimmedName) return null;
-      try {
-        setError(null);
-        const created = await getRepositories().pools.create({
-          ownerId,
-          name: trimmedName,
-          description: description?.trim() || undefined,
-          kind: "range",
-          range,
-          items: [],
-        });
-        setPools((prev) => [...prev, created]);
-        return created;
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to create number range."
-        );
-        return null;
-      }
-    },
-    [ownerId]
-  );
-
-  const updateRangePool = useCallback(
-    async (
-      id: string,
-      range: RangePoolConfig,
-      name?: string,
-      description?: string
-    ): Promise<Pool | null> => {
-      try {
-        setError(null);
-        const updated = await getRepositories().pools.update(id, {
-          kind: "range",
-          range,
-          ...(name?.trim() ? { name: name.trim() } : {}),
-          ...(description !== undefined
-            ? { description: description.trim() || undefined }
-            : {}),
-        });
-        if (!updated) return null;
-        setPools((prev) => prev.map((pool) => (pool.id === id ? updated : pool)));
-        return updated;
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to update number range."
-        );
-        return null;
-      }
-    },
-    []
-  );
-
-  const renamePool = useCallback(
-    async (id: string, name: string, description?: string): Promise<Pool | null> => {
-      const trimmedName = name.trim();
-      if (!trimmedName) return null;
-      try {
-        setError(null);
-        const updated = await getRepositories().pools.update(id, {
-          name: trimmedName,
-          ...(description !== undefined
-            ? { description: description.trim() || undefined }
-            : {}),
-        });
-        if (!updated) return null;
-        setPools((prev) => prev.map((pool) => (pool.id === id ? updated : pool)));
-        return updated;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to rename list.");
-        return null;
-      }
-    },
-    []
-  );
-
-  const deletePool = useCallback(async (id: string): Promise<boolean> => {
-    try {
-      setError(null);
-      const deleted = await getRepositories().pools.delete(id);
-      if (deleted) {
-        setPools((prev) => prev.filter((pool) => pool.id !== id));
-      }
-      return deleted;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete list.");
-      return false;
-    }
-  }, []);
+  const { createRangePool, updateRangePool, renamePool, deletePool } =
+    usePoolRangeActions(ownerId, setPools, setError);
 
   const persistPoolItems = useCallback(
     async (poolId: string, nextItems: PoolItem[]): Promise<Pool | null> => {
@@ -224,42 +130,9 @@ export function usePools(): UsePoolsResult {
     []
   );
 
-  const addItemsBulk = useCallback(
-    async (poolId: string, drafts: PoolItemDraft[]): Promise<Pool | null> => {
-      const target = poolsRef.current.find((pool) => pool.id === poolId);
-      if (!target || target.kind === "range") return null;
-      const newItems = buildNewPoolItems(drafts);
-      if (newItems.length === 0) return target;
-      return persistPoolItems(poolId, [...target.items, ...newItems]);
-    },
-    [persistPoolItems]
-  );
-
-  const addItem = useCallback(
-    async (poolId: string, label: string, weight?: number): Promise<Pool | null> =>
-      addItemsBulk(poolId, [{ label, weight }]),
-    [addItemsBulk]
-  );
-
-  const updateItem = useCallback(
-    async (poolId: string, itemId: string, patch: PoolItemPatch): Promise<Pool | null> => {
-      const target = poolsRef.current.find((pool) => pool.id === poolId);
-      if (!target || target.kind === "range") return null;
-      return persistPoolItems(poolId, applyItemPatch(target.items, itemId, patch));
-    },
-    [persistPoolItems]
-  );
-
-  const removeItem = useCallback(
-    async (poolId: string, itemId: string): Promise<Pool | null> => {
-      const target = poolsRef.current.find((pool) => pool.id === poolId);
-      if (!target || target.kind === "range") return null;
-      return persistPoolItems(
-        poolId,
-        target.items.filter((item) => item.id !== itemId)
-      );
-    },
-    [persistPoolItems]
+  const { addItemsBulk, addItem, updateItem, removeItem } = usePoolItemActions(
+    poolsRef,
+    persistPoolItems
   );
 
   return {

@@ -12,6 +12,7 @@ import "./plinko/plinko.gallery";
 import "./hot-potato/hot-potato.gallery";
 import "./coin-dice/coin-dice.gallery";
 import "./team-splitter/team-splitter.gallery";
+import "./digit-roller/digit-roller.gallery";
 import { listGalleryArt, type GalleryArtEntry } from "@/lib/art";
 
 export function getRegisteredModeGallery(): GalleryArtEntry[] {

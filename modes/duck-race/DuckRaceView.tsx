@@ -1,15 +1,14 @@
 // modes/duck-race/DuckRaceView.tsx — Duck Race mode view supporting all pool items in comfortable or dense thin-lane mode
 "use client";
 
-import { Play, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCelebration } from "@/hooks";
-import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { DuckDenseTrack } from "./DuckDenseTrack";
 import { DuckPhotoFinishBanner } from "./DuckPhotoFinishBanner";
+import { DuckRaceHeader } from "./DuckRaceHeader";
 import { DuckRaceOddsList } from "./DuckRaceOddsList";
 import { DuckTopThreePodium } from "./DuckTopThreePodium";
 import { DuckTrackLane } from "./DuckTrackLane";
@@ -102,54 +101,19 @@ export function DuckRaceView({
         isDenseLayout ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"
       }
     >
-      <div
-        className={`flex shrink-0 flex-col gap-3 border-b border-zinc-200 px-5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 ${
-          isDenseLayout ? "py-2.5" : "py-4"
-        }`}
-      >
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-            {pool.name}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Duck Race</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              {lanes.length} lanes
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              Total weight {formatWeight(totalWeight)}
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={startRace}
-          disabled={pool.items.length < 2 || isBusy}
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
-        >
-          {lastResult ? (
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          <span>
-            {phase === "countdown"
-              ? `Starting in ${countdown ?? 1}...`
-              : phase === "racing"
-                ? isSlowMotion
-                  ? "Photo finish..."
-                  : "Racing..."
-                : phase === "photo-finish"
-                  ? "Checking tape..."
-                  : lastResult
-                    ? "Race again"
-                    : "Start race"}
-          </span>
-        </button>
-      </div>
+      <DuckRaceHeader
+        poolName={pool.name}
+        laneCount={lanes.length}
+        itemCount={pool.items.length}
+        totalWeight={totalWeight}
+        phase={phase}
+        countdown={countdown}
+        isSlowMotion={isSlowMotion}
+        isBusy={isBusy}
+        isDenseLayout={isDenseLayout}
+        lastResult={lastResult}
+        onStartRace={startRace}
+      />
 
       <div
         className={`flex flex-col border-b border-zinc-200 bg-zinc-50/70 px-5 dark:border-zinc-800 dark:bg-zinc-950/40 ${
@@ -175,6 +139,7 @@ export function DuckRaceView({
         {isDenseLayout ? (
           <DuckDenseTrack
             lanes={lanes}
+            densityTier={densityTier}
             positionsByItemId={positionsByItemId}
             leaderId={leaderId}
             rankings={rankings}

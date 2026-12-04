@@ -14,16 +14,9 @@ import {
   type ClawCapsule,
   type ClawMachinePlan,
 } from "./claw-machine.logic";
+import { scheduleClawGrabSequence, type ClawPhase } from "./claw-timeline";
 
-export type ClawPhase =
-  | "ready"
-  | "drifting"
-  | "hovering"
-  | "descending"
-  | "wobbling"
-  | "slipped"
-  | "carrying"
-  | "won";
+export type { ClawPhase };
 
 export interface UseClawMachineOptions extends ModeRendererProps {
   cabinetWidth: number;
@@ -126,81 +119,17 @@ export function useClawMachine({
       return;
     }
 
-    const targetX = plan.targetCapsule.xPercent;
-    const dropPx = plan.targetCapsule.clawDropPx;
-    const liftPx = Math.max(36, Math.round(dropPx * 0.52));
-
-    setPhase("drifting");
-    setProngsOpen(true);
-    setCableDropPx(26);
-    setClawXPercent(plan.sweepXPercent);
-    onTickRef.current?.();
-
-    schedule(() => {
-      setClawXPercent(targetX);
-      setPhase("hovering");
-      onTickRef.current?.();
-    }, 520, runId);
-
-    schedule(() => {
-      setPhase("descending");
-      setCableDropPx(dropPx);
-      onTickRef.current?.();
-    }, 1080, runId);
-
-    schedule(() => {
-      setProngsOpen(false);
-      setGrabbedItemId(plan.targetCapsule.item.id);
-      setCableDropPx(liftPx);
-      setPhase("wobbling");
-      onTickRef.current?.();
-    }, 1680, runId);
-
-    if (plan.didSlip) {
-      schedule(() => {
-        setProngsOpen(true);
-        setGrabbedItemId(null);
-        setPhase("slipped");
-        onTickRef.current?.();
-      }, 2280, runId);
-
-      schedule(() => {
-        setPhase("descending");
-        setCableDropPx(dropPx);
-        onTickRef.current?.();
-      }, 2720, runId);
-
-      schedule(() => {
-        setProngsOpen(false);
-        setGrabbedItemId(plan.targetCapsule.item.id);
-        setCableDropPx(44);
-        setPhase("carrying");
-        setClawXPercent(CHUTE_X_PERCENT);
-        onTickRef.current?.();
-      }, 3240, runId);
-
-      schedule(() => {
-        setProngsOpen(true);
-        setPhase("won");
-        setLastResult(plan.result);
-        void onPickComplete(plan.result);
-      }, 3980, runId);
-      return;
-    }
-
-    schedule(() => {
-      setCableDropPx(44);
-      setPhase("carrying");
-      setClawXPercent(CHUTE_X_PERCENT);
-      onTickRef.current?.();
-    }, 2260, runId);
-
-    schedule(() => {
-      setProngsOpen(true);
-      setPhase("won");
-      setLastResult(plan.result);
-      void onPickComplete(plan.result);
-    }, 3020, runId);
+    scheduleClawGrabSequence(plan, runId, {
+      schedule,
+      setPhase,
+      setClawXPercent,
+      setCableDropPx,
+      setProngsOpen,
+      setGrabbedItemId,
+      setLastResult,
+      onTick: () => onTickRef.current?.(),
+      onPickComplete,
+    });
   }, [
     cabinetHeight,
     cabinetWidth,

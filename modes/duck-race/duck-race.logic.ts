@@ -61,14 +61,12 @@ export interface RaceFrameSnapshot {
   isSlowMotion: boolean;
 }
 
-export interface DenseDuckLaneLayout {
-  laneHeight: number;
-  gap: number;
-  totalHeight: number;
-  duckHeight: number;
-  duckWidth: number;
-  fitsStage: boolean;
-}
+export {
+  computeDenseDuckLaneLayout,
+  splitLanesIntoPonds,
+  type DenseDuckLaneLayout,
+  type PondLaneSlice,
+} from "./duck-pond-layout";
 
 export function getDuckItemWeight(item: PoolItem): number {
   if (
@@ -150,39 +148,6 @@ export function buildDuckRaceLanes(items: PoolItem[]): DuckLane[] {
     probability: probabilitiesByItemId[item.id] ?? 0,
     accentHex: DUCK_COLORS[idx % DUCK_COLORS.length],
   }));
-}
-
-export function computeDenseDuckLaneLayout(
-  laneCount: number,
-  stageHeight: number
-): DenseDuckLaneLayout {
-  const safeCount = Math.max(1, Math.floor(laneCount));
-  const safeHeight = Math.max(1, Math.floor(stageHeight));
-  const preferredGap = safeCount > 36 ? 1 : safeCount > 20 ? 2 : 3;
-
-  let gap = preferredGap;
-  let avail = safeHeight - gap * (safeCount - 1);
-  if (avail < safeCount * 4) {
-    gap = safeHeight >= safeCount * 5 ? 1 : 0;
-    avail = safeHeight - gap * (safeCount - 1);
-  }
-
-  const laneHeight = Math.max(1, Math.min(28, Math.floor(avail / safeCount)));
-  const totalHeight = safeCount * laneHeight + (safeCount - 1) * gap;
-  const duckHeight = Math.max(
-    4,
-    Math.min(20, Math.min(laneHeight, Math.floor(laneHeight * 0.9)))
-  );
-  const duckWidth = Math.max(6, Math.round(duckHeight * 1.32));
-
-  return {
-    laneHeight,
-    gap,
-    totalHeight,
-    duckHeight,
-    duckWidth,
-    fitsStage: totalHeight <= safeHeight,
-  };
 }
 
 export function runDuckRace(

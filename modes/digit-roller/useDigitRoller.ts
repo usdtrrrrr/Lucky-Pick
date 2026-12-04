@@ -12,11 +12,16 @@ import {
   isRangePoolEligible,
   type DigitRollPlan,
 } from "./digit-roller.logic";
+import {
+  scheduleDigitRollTimeline,
+  type DigitRollerPhase,
+} from "./digit-roller-timeline";
 
-export type DigitRollerPhase = "ready" | "rolling" | "suspense" | "settled";
+export type { DigitRollerPhase };
 
 export interface UseDigitRollerOptions extends ModeRendererProps {
   onTick?: () => void;
+  periodicTicks?: boolean;
 }
 
 export interface UseDigitRollerResult {
@@ -42,6 +47,7 @@ export function useDigitRoller({
   autoRunToken,
   onPickComplete,
   onTick,
+  periodicTicks = true,
 }: UseDigitRollerOptions): UseDigitRollerResult {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const isEligible = isRangePoolEligible(pool);
@@ -149,44 +155,19 @@ export function useDigitRoller({
       return;
     }
 
-    setPhase("rolling");
-    onTickRef.current?.();
-    intervalRef.current = setInterval(() => {
-      if (runIdRef.current === runId) {
-        onTickRef.current?.();
-      }
-    }, 130);
-
-    const lastIndex = plan.slots.length - 1;
-    plan.slots.forEach((slot, index) => {
-      const timer = setTimeout(() => {
-        timersRef.current.delete(timer);
-        if (runIdRef.current !== runId) return;
-
-        setLockedCount(index + 1);
-        onTickRef.current?.();
-
-        if (lastIndex >= 1 && index === lastIndex - 1) {
-          if (intervalRef.current !== null) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = null;
-          }
-          setPhase("suspense");
-        }
-
-        if (index === lastIndex) {
-          if (intervalRef.current !== null) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = null;
-          }
-          setPhase("settled");
-          setLastResult(plan.result);
-          if (winner) recordDrawnId(winner.id);
-          void onPickComplete(plan.result);
-        }
-      }, slot.lockDelayMs);
-
-      timersRef.current.add(timer);
+    scheduleDigitRollTimeline({
+      plan,
+      runId,
+      runIdRef,
+      timersRef,
+      intervalRef,
+      periodicTicks,
+      onTick: () => onTickRef.current?.(),
+      setPhase,
+      setLockedCount,
+      setLastResult,
+      recordDrawnId,
+      onPickComplete,
     });
   }, [
     clearTimers,
@@ -194,6 +175,7 @@ export function useDigitRoller({
     isExhausted,
     isRecording,
     onPickComplete,
+    periodicTicks,
     phase,
     pool,
     prefersReducedMotion,

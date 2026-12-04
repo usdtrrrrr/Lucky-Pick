@@ -1,9 +1,7 @@
 import seedPools from "@/data/pools.mock.json";
-import {
-  materializeRangeItems,
-  validateRangeConfig,
-} from "@/lib/lists/range-pool";
-import type { CreatePoolInput, Pool, PoolItem, UpdatePoolInput } from "@/types";
+import { validateRangeConfig } from "@/lib/lists/range-pool";
+import type { CreatePoolInput, Pool, UpdatePoolInput } from "@/types";
+import { isValidPool, materializePool } from "./json-pool-validation";
 import {
   cloneData,
   createEntityId,
@@ -14,70 +12,6 @@ import {
 import type { PoolRepository } from "./repository.interface";
 
 export const POOLS_STORAGE_KEY = "lucky-pick:pools:v1";
-
-function isValidPoolItem(value: unknown): value is PoolItem {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  const hasValidWeight =
-    candidate.weight === undefined ||
-    (typeof candidate.weight === "number" &&
-      Number.isFinite(candidate.weight) &&
-      candidate.weight > 0);
-
-  return (
-    typeof candidate.id === "string" &&
-    candidate.id.length > 0 &&
-    typeof candidate.label === "string" &&
-    hasValidWeight
-  );
-}
-
-function isValidPool(value: unknown): value is Pool {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  const hasValidDescription =
-    candidate.description === undefined ||
-    typeof candidate.description === "string";
-
-  const hasValidBase =
-    typeof candidate.id === "string" &&
-    candidate.id.length > 0 &&
-    typeof candidate.ownerId === "string" &&
-    typeof candidate.name === "string" &&
-    hasValidDescription &&
-    Array.isArray(candidate.items) &&
-    candidate.items.every(isValidPoolItem) &&
-    typeof candidate.createdAt === "string" &&
-    typeof candidate.updatedAt === "string";
-
-  if (!hasValidBase) {
-    return false;
-  }
-
-  if (candidate.kind === undefined || candidate.kind === "list") {
-    return true;
-  }
-
-  if (candidate.kind === "range") {
-    return validateRangeConfig(candidate.range).valid;
-  }
-
-  return false;
-}
-
-function materializePool(pool: Pool): Pool {
-  const cloned = cloneData(pool);
-  if (cloned.kind === "range" && cloned.range) {
-    cloned.items = materializeRangeItems(cloned.range);
-  }
-  return cloned;
-}
 
 export class JsonPoolRepository implements PoolRepository {
   private readonly seedData: Pool[];

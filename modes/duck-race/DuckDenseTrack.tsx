@@ -1,19 +1,22 @@
-// modes/duck-race/DuckDenseTrack.tsx — Stage-fitted thin duck race lanes with live top-5 leaderboard beside track
+// modes/duck-race/DuckDenseTrack.tsx — Single or side-by-side twin-pond duck race lanes with live top-5 leaderboard
 "use client";
 
 import { Trophy } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo } from "react";
 import { useElementSize } from "@/hooks";
+import type { DensityTier } from "@/types";
+import type { DuckLane } from "./duck-race.logic";
 import {
   computeDenseDuckLaneLayout,
-  type DuckLane,
-} from "./duck-race.logic";
-import { DuckIllustration } from "./DuckIllustration";
+  splitLanesIntoPonds,
+} from "./duck-pond-layout";
+import { DuckPondColumn } from "./DuckPondColumn";
 import type { DuckRacePhase } from "./useDuckRace";
 
 interface DuckDenseTrackProps {
   lanes: DuckLane[];
+  densityTier: DensityTier;
   positionsByItemId: Record<string, number>;
   leaderId: string | null;
   rankings: DuckLane[];
@@ -26,6 +29,7 @@ interface DuckDenseTrackProps {
 
 export function DuckDenseTrack({
   lanes,
+  densityTier,
   positionsByItemId,
   leaderId,
   rankings,
@@ -35,14 +39,19 @@ export function DuckDenseTrack({
   winningItemId,
   prefersReducedMotion,
 }: DuckDenseTrackProps) {
-  const { ref, width, height } = useElementSize<HTMLDivElement>(640, 340);
+  const { ref, width, height } = useElementSize<HTMLDivElement>(640, 360);
 
   const layout = useMemo(
-    () => computeDenseDuckLaneLayout(lanes.length, height),
-    [height, lanes.length]
+    () => computeDenseDuckLaneLayout(lanes.length, height, densityTier, width),
+    [densityTier, height, lanes.length, width]
   );
 
-  const trackTravelPx = Math.max(60, width - layout.duckWidth - 18);
+  const ponds = useMemo(
+    () => splitLanesIntoPonds(lanes, layout.pondCount),
+    [lanes, layout.pondCount]
+  );
+
+  const trackTravelPx = Math.max(40, layout.pondWidth - layout.duckWidth - 20);
   const topFive = useMemo(() => rankings.slice(0, 5), [rankings]);
   const winnerLane = useMemo(
     () => lanes.find((lane) => lane.item.id === winningItemId) ?? null,
@@ -51,20 +60,7 @@ export function DuckDenseTrack({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      <div className="relative flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-gradient-to-b from-sky-100/80 to-cyan-100/75 p-2 dark:border-zinc-800 dark:from-sky-950/40 dark:to-cyan-950/35">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-2 left-2 z-10 w-1 rounded-full bg-amber-500/70"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-2 right-3 z-10 flex w-2 flex-col justify-between"
-        >
-          <span className="h-2 w-full rounded-t bg-amber-500" />
-          <span className="flex-1 bg-[repeating-linear-gradient(180deg,#18181b_0_4px,#ffffff_4px_8px)] opacity-70 dark:bg-[repeating-linear-gradient(180deg,#f4f4f5_0_4px,#27272a_4px_8px)]" />
-          <span className="h-2 w-full rounded-b bg-amber-500" />
-        </div>
-
+      <div className="relative flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-sky-50/70 p-2 dark:border-zinc-800 dark:bg-zinc-950/60">
         <div
           ref={ref}
           className="relative flex min-h-0 w-full flex-1 flex-col justify-center overflow-hidden"
@@ -74,50 +70,25 @@ export function DuckDenseTrack({
               scale: isPhotoFinish && !prefersReducedMotion ? 1.015 : 1,
             }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            style={{ gap: `${layout.gap}px`, height: `${layout.totalHeight}px` }}
-            className="flex w-full flex-col will-change-transform"
+            data-pond-count={layout.pondCount}
+            className={`grid w-full items-center will-change-transform ${
+              layout.pondCount === 2 ? "grid-cols-2 gap-3" : "grid-cols-1"
+            }`}
           >
-            {lanes.map((lane) => {
-              const progress = positionsByItemId[lane.item.id] ?? 0;
-              const isWinner =
-                phase === "finished" && winningItemId === lane.item.id;
-              const isLeader = phase === "racing" && leaderId === lane.item.id;
-              const xPx = Math.max(0, progress * trackTravelPx);
-
-              return (
-                <div
-                  key={lane.item.id}
-                  style={{ height: `${layout.laneHeight}px` }}
-                  className={`relative flex w-full shrink-0 items-center overflow-hidden rounded-xs ${
-                    isWinner
-                      ? "bg-emerald-200/80 dark:bg-emerald-900/60"
-                      : isLeader
-                        ? "bg-sky-200/70 dark:bg-sky-800/40"
-                        : lane.laneNumber % 2 === 0
-                          ? "bg-white/55 dark:bg-zinc-900/45"
-                          : "bg-sky-100/55 dark:bg-sky-950/35"
-                  }`}
-                >
-                  <div
-                    style={{
-                      transform: `translate3d(${xPx.toFixed(1)}px, 0, 0)`,
-                    }}
-                    className="relative z-10 flex items-center will-change-transform"
-                  >
-                    <DuckIllustration
-                      seedId={lane.item.id}
-                      detail="simple"
-                      isRacing={phase === "racing"}
-                      isLeader={isLeader}
-                      isWinner={isWinner}
-                      width={layout.duckWidth}
-                      height={layout.duckHeight}
-                      prefersReducedMotion={prefersReducedMotion}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+            {ponds.map((slice) => (
+              <DuckPondColumn
+                key={slice.pondIndex}
+                pondIndex={slice.pondIndex}
+                lanes={slice.lanes}
+                layout={layout}
+                trackTravelPx={trackTravelPx}
+                positionsByItemId={positionsByItemId}
+                leaderId={leaderId}
+                phase={phase}
+                winningItemId={winningItemId}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            ))}
           </motion.div>
         </div>
 
@@ -149,7 +120,7 @@ export function DuckDenseTrack({
               {phase === "finished" ? "Final Top 5" : "Top 5 Live"}
             </span>
             <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-              {lanes.length} ducks
+              {lanes.length} ducks{layout.pondCount === 2 ? " · 2 ponds" : ""}
             </span>
           </div>
 
@@ -202,8 +173,9 @@ export function DuckDenseTrack({
           </div>
         ) : (
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            All {lanes.length} ducks race simultaneously; names shown for current
-            top 5 and winner.
+            All {lanes.length} ducks race simultaneously
+            {layout.pondCount === 2 ? " across twin ponds" : ""}; names shown
+            for current top 5 and winner.
           </p>
         )}
       </aside>
