@@ -2,8 +2,8 @@
 
 import { Dices, RotateCcw } from "lucide-react";
 import { useCallback } from "react";
+import { ModeTopBarControls } from "@/components";
 import { useCelebration } from "@/hooks";
-import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { Coin3D } from "./Coin3D";
@@ -42,7 +42,6 @@ export function CoinDiceView({
     rotateY,
     rotateZ,
     winningFaceIndex,
-    totalWeight,
     probabilitiesByItemId,
     lastResult,
     prefersReducedMotion,
@@ -60,35 +59,21 @@ export function CoinDiceView({
   const isBusy = phase === "tumbling" || phase === "wobbling" || isRecording;
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-            {pool.name}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span>{kind === "coin" ? "3D Coin Flip" : "3D Die Roll"}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              {pool.items.length} items
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              Total weight {formatWeight(totalWeight)}
-            </span>
-          </div>
-        </div>
-
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ModeTopBarControls
+        onPrimaryAction={toss}
+        primaryDisabled={!isSupported || isBusy}
+      >
         <button
           type="button"
           onClick={toss}
           disabled={!isSupported || isBusy}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           {lastResult ? (
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
-            <Dices className="h-4 w-4" aria-hidden="true" />
+            <Dices className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           <span>
             {phase === "tumbling"
@@ -104,7 +89,7 @@ export function CoinDiceView({
                     : "Roll die"}
           </span>
         </button>
-      </div>
+      </ModeTopBarControls>
 
       {!isSupported ? (
         <CoinDiceUnsupportedNotice

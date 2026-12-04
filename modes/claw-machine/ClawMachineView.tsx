@@ -4,6 +4,7 @@
 import { Hand, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback } from "react";
+import { ModeTopBarControls } from "@/components";
 import { useCelebration, useElementSize } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
@@ -40,7 +41,6 @@ export function ClawMachineView({
     cableDropPx,
     prongsOpen,
     grabbedItemId,
-    totalWeight,
     probabilitiesByItemId,
     lastResult,
     prefersReducedMotion,
@@ -61,21 +61,15 @@ export function ClawMachineView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 sm:px-5 dark:border-zinc-800">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-sm font-semibold tracking-tight text-zinc-950 sm:text-base dark:text-zinc-50">
-            {pool.name}
-          </h2>
-          <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-            Claw Machine · {capsules.length} capsules · Wt {formatWeight(totalWeight)}
-          </span>
-        </div>
-
+      <ModeTopBarControls
+        onPrimaryAction={startGrab}
+        primaryDisabled={pool.items.length < 2 || isBusy || isRecording}
+      >
         <button
           type="button"
           onClick={startGrab}
           disabled={pool.items.length < 2 || isBusy || isRecording}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           {lastResult ? (
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -92,7 +86,7 @@ export function ClawMachineView({
                 : "Drop claw"}
           </span>
         </button>
-      </div>
+      </ModeTopBarControls>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden border-b border-zinc-200 bg-zinc-50/70 px-4 py-3 sm:px-5 sm:py-4 dark:border-zinc-800 dark:bg-zinc-950/40">
         <ClawCabinetStage

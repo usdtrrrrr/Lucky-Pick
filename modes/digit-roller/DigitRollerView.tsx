@@ -64,16 +64,14 @@ export function DigitRollerView({
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <DigitRollerControlsBar
-        pool={pool}
         phase={phase}
         isBusy={isBusy}
         isExhausted={isExhausted}
         hasLastResult={Boolean(lastResult)}
         noRepeats={noRepeats}
         onToggleNoRepeats={setNoRepeats}
-        remainingCount={remainingItems.length}
         drawnCount={drawnCount}
         hasActivePlan={Boolean(activePlan)}
         onRoll={roll}

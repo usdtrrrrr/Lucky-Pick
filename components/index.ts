@@ -5,6 +5,10 @@ export {
   PoolDrawerPortalContext,
 } from "./pick/CollapsibleOddsSection";
 export { PickResultModal } from "./pick/PickResultModal";
+export {
+  ModeTopBarControls,
+  TopBarActionPortalContext,
+} from "./pick/TopBarActionPortal";
 export { SoundToggle } from "./SoundToggle";
 export { ThemeToggle } from "./ThemeToggle";
 export {

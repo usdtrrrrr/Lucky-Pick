@@ -102,15 +102,11 @@ export function DuckRaceView({
       }
     >
       <DuckRaceHeader
-        poolName={pool.name}
-        laneCount={lanes.length}
         itemCount={pool.items.length}
-        totalWeight={totalWeight}
         phase={phase}
         countdown={countdown}
         isSlowMotion={isSlowMotion}
         isBusy={isBusy}
-        isDenseLayout={isDenseLayout}
         lastResult={lastResult}
         onStartRace={startRace}
       />
