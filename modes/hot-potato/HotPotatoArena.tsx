@@ -1,13 +1,14 @@
-// modes/hot-potato/HotPotatoArena.tsx — Concentric ring arena for Hot Potato across comfortable, compact, and dense tiers
+// modes/hot-potato/HotPotatoArena.tsx — Cartoon bomb arena with seeded avatars, sweat drops, pulsing vignette, and concentric dense layout
 "use client";
 
-import { Flame } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo } from "react";
 import { useElementSize } from "@/hooks";
 import type { DensityTier } from "@/types";
 import type { HotPotatoSeat } from "./hot-potato.logic";
 import { computeHotPotatoRingLayout } from "./hot-potato-layout";
+import { HotPotatoAvatar } from "./HotPotatoAvatar";
+import { HotPotatoBombArt } from "./HotPotatoBombArt";
 import type { HotPotatoPhase } from "./useHotPotato";
 
 interface HotPotatoArenaProps {
@@ -18,12 +19,6 @@ interface HotPotatoArenaProps {
   densityTier: DensityTier;
   prefersReducedMotion: boolean;
 }
-
-const SMOKE_PUFFS = [
-  { id: "p1", dx: -24, dy: -36, delay: 0 },
-  { id: "p2", dx: 22, dy: -42, delay: 0.08 },
-  { id: "p3", dx: -6, dy: -52, delay: 0.14 },
-];
 
 export function HotPotatoArena({
   seats,
@@ -47,7 +42,7 @@ export function HotPotatoArena({
     activeSeatIndex !== null ? (seats[activeSeatIndex] ?? null) : null;
   const isPassing = phase === "passing";
   const isBoom = phase === "exploding" || phase === "exploded";
-  const shakeIntensity = isPassing ? 1 + (1 - fuseRemaining) * 3.5 : 0;
+  const showRedVignette = isPassing && fuseRemaining < 0.42;
 
   return (
     <motion.div
@@ -58,7 +53,11 @@ export function HotPotatoArena({
           : { x: 0, y: 0 }
       }
       transition={{ duration: 0.48, ease: "easeInOut" }}
-      className="relative mx-auto flex h-full min-h-[290px] w-full max-w-[560px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+      className={`relative mx-auto flex h-full min-h-[290px] w-full max-w-[560px] flex-1 items-center justify-center overflow-hidden rounded-xl border bg-white transition-shadow duration-200 dark:bg-zinc-900 ${
+        showRedVignette
+          ? "border-rose-500 shadow-[inset_0_0_48px_rgba(225,29,72,0.42)]"
+          : "border-zinc-200 dark:border-zinc-800"
+      }`}
     >
       <AnimatePresence>
         {phase === "exploding" && !prefersReducedMotion ? (
@@ -79,125 +78,100 @@ export function HotPotatoArena({
             if (!seat) return null;
             const isHolding = activeSeatIndex === seat.seatIndex;
             const isVictim = isBoom && isHolding;
-            const d = pos.radius * 2;
-            const fontSize = pos.radius >= 12 ? "text-[11px]" : "text-[9px]";
+            const d = Math.max(20, Math.round(pos.radius * 2));
 
             return (
-              <div
+              <motion.div
                 key={seat.item.id}
                 title={`#${seat.seatIndex + 1} · ${seat.item.label}`}
                 style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 ${
-                  isHolding ? "z-20" : "z-10"
+                animate={
+                  isHolding && !prefersReducedMotion
+                    ? { x: [-1.8, 1.8, -1.5, 0], scale: 1.28 }
+                    : { x: 0, scale: 1 }
+                }
+                transition={
+                  isHolding && !prefersReducedMotion
+                    ? { duration: 0.18, repeat: Infinity }
+                    : { duration: 0.12 }
+                }
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  isVictim
+                    ? "z-20 ring-2 ring-rose-500"
+                    : isHolding
+                      ? "z-20 ring-2 ring-amber-400"
+                      : "z-10"
                 }`}
               >
-                <div
-                  style={{ width: `${d}px`, height: `${d}px` }}
-                  className={`flex items-center justify-center rounded-full border font-mono font-semibold tabular-nums transition-transform duration-100 ${fontSize} ${
-                    isVictim
-                      ? "scale-135 border-rose-600 bg-rose-600 text-white shadow-md ring-4 ring-rose-400/40 dark:border-rose-300 dark:bg-rose-500"
-                      : isHolding
-                        ? "scale-135 border-amber-500 bg-amber-400 text-zinc-950 shadow-md ring-4 ring-amber-400/40 dark:border-amber-300 dark:bg-amber-400"
-                        : "border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                  }`}
-                >
-                  {seat.seatIndex + 1}
-                </div>
-              </div>
+                <HotPotatoAvatar
+                  seedId={seat.item.id}
+                  seatNumber={seat.seatIndex + 1}
+                  detail="simple"
+                  sizePx={d}
+                  isHolding={isHolding}
+                  isVictim={isVictim}
+                />
+              </motion.div>
             );
           })
         : seats.map((seat) => {
             const rad = (seat.angleDeg * Math.PI) / 180;
-            const rx = seats.length > 10 ? 41 : 38;
-            const ry = seats.length > 10 ? 40 : 37;
+            const rx = seats.length > 10 ? 40 : 37;
+            const ry = seats.length > 10 ? 39 : 36;
             const leftPct = 50 + rx * Math.cos(rad);
             const topPct = 50 + ry * Math.sin(rad);
             const isHolding = activeSeatIndex === seat.seatIndex;
             const isVictim = isBoom && isHolding;
 
             return (
-              <div
+              <motion.div
                 key={seat.item.id}
                 style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
+                animate={
+                  isHolding && !prefersReducedMotion
+                    ? { x: [-2.2, 2.2, -1.8, 0], scale: 1.08 }
+                    : { x: 0, scale: 1 }
+                }
+                transition={
+                  isHolding && !prefersReducedMotion
+                    ? { duration: 0.16, repeat: Infinity }
+                    : { duration: 0.12 }
+                }
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-lg p-0.5 ${
+                  isVictim
+                    ? "z-20 bg-rose-50 ring-2 ring-rose-500 dark:bg-rose-950/60"
+                    : isHolding
+                      ? "z-20 bg-amber-50 ring-2 ring-amber-400 dark:bg-amber-950/50"
+                      : "z-10"
+                }`}
               >
-                <div
-                  className={`flex max-w-[104px] flex-col items-center rounded-lg border px-2 py-1 text-center transition-all duration-100 ${
-                    isVictim
-                      ? "scale-105 border-rose-600 bg-rose-50 text-rose-950 shadow-sm dark:border-rose-400 dark:bg-rose-950/60 dark:text-rose-50"
-                      : isHolding
-                        ? "scale-105 border-amber-500 bg-amber-50 text-zinc-950 shadow-sm dark:border-amber-400 dark:bg-amber-950/50 dark:text-zinc-50"
-                        : "border-zinc-200 bg-zinc-50/90 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-300"
-                  }`}
-                >
-                  <span className="max-w-[88px] truncate text-[11px] font-semibold">
-                    {seat.item.label}
-                  </span>
-                  {isHolding ? (
-                    <span className="text-[9px] font-medium text-amber-700 dark:text-amber-300">
-                      {isBoom ? "Boom!" : "Holding"}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
+                <HotPotatoAvatar
+                  seedId={seat.item.id}
+                  seatNumber={seat.seatIndex + 1}
+                  label={seat.item.label}
+                  detail="full"
+                  sizePx={36}
+                  isHolding={isHolding}
+                  isVictim={isVictim}
+                />
+              </motion.div>
             );
           })}
 
       <div
-        className="relative z-10 flex flex-col items-center justify-center gap-1.5 px-3 text-center"
+        className="relative z-10 flex flex-col items-center justify-center gap-1 px-3 text-center"
         style={{
           maxWidth: isBubbleMode
             ? `${Math.max(120, Math.round(ringLayout.centerClearRadius * 1.75))}px`
             : "180px",
         }}
       >
-        {isBoom && !prefersReducedMotion
-          ? SMOKE_PUFFS.map((puff) => (
-              <motion.span
-                key={puff.id}
-                initial={{ opacity: 0.75, scale: 0.4, x: 0, y: 0 }}
-                animate={{ opacity: 0, scale: 2.2, x: puff.dx, y: puff.dy }}
-                transition={{ duration: 0.7, delay: puff.delay, ease: "easeOut" }}
-                className="pointer-events-none absolute h-8 w-8 rounded-full bg-zinc-400/50 dark:bg-zinc-500/40"
-              />
-            ))
-          : null}
-
-        <motion.div
-          animate={
-            isPassing && !prefersReducedMotion
-              ? {
-                  x: [-shakeIntensity, shakeIntensity, -shakeIntensity, 0],
-                  rotate: [-4, 4, -3, 0],
-                }
-              : { x: 0, rotate: 0 }
-          }
-          transition={
-            isPassing && !prefersReducedMotion
-              ? { duration: 0.18, repeat: Infinity }
-              : { duration: 0.15 }
-          }
-          className={`relative flex items-center justify-center rounded-full border shadow-sm ${
-            isBoom
-              ? "h-11 w-11 border-rose-500 bg-rose-600 text-white dark:border-rose-400 dark:bg-rose-500"
-              : "h-11 w-11 border-zinc-300 bg-zinc-900 text-amber-400 dark:border-zinc-700 dark:bg-zinc-800"
-          }`}
-        >
-          <Flame className="h-5 w-5" aria-hidden="true" />
-        </motion.div>
-
-        <div className="w-24 space-y-1">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-            <div
-              className={`h-full transition-all duration-100 ${
-                fuseRemaining < 0.35
-                  ? "bg-rose-600 dark:bg-rose-400"
-                  : "bg-amber-500 dark:bg-amber-400"
-              }`}
-              style={{ width: `${Math.round(fuseRemaining * 100)}%` }}
-            />
-          </div>
-        </div>
+        <HotPotatoBombArt
+          fuseRemaining={fuseRemaining}
+          isPassing={isPassing}
+          isBoom={isBoom}
+          prefersReducedMotion={prefersReducedMotion}
+        />
 
         {holder ? (
           <div className="w-full space-y-0.5">

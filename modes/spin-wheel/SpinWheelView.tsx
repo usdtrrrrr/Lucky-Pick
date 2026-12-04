@@ -2,8 +2,8 @@
 "use client";
 
 import { Disc3, RotateCcw } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useCallback } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useState } from "react";
 import { useCelebration, useElementSize } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
@@ -20,9 +20,16 @@ export function SpinWheelView({
   autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const { triggerTick, triggerCelebration } = useCelebration();
+  const [tickSeq, setTickSeq] = useState(0);
   const { ref: stageRef, width: stageW, height: stageH } =
     useElementSize<HTMLDivElement>(640, 400);
+
+  const handleWheelTick = useCallback(() => {
+    triggerTick();
+    setTickSeq((prev) => prev + 1);
+  }, [triggerTick]);
 
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
@@ -46,7 +53,7 @@ export function SpinWheelView({
     densityTier,
     autoRunToken,
     onPickComplete: handlePickComplete,
-    onTick: triggerTick,
+    onTick: handleWheelTick,
   });
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
@@ -129,6 +136,9 @@ export function SpinWheelView({
           wheelSizePx={wheelSizePx}
           hideSliceLabels={isDenseWheel}
           winningItemId={isSpinning ? null : (winningItem?.id ?? null)}
+          tickSeq={tickSeq}
+          isSpinning={isSpinning}
+          prefersReducedMotion={prefersReducedMotion}
         />
 
         <div className="min-h-[42px] shrink-0 text-center">

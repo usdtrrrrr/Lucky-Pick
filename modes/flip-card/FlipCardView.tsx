@@ -110,9 +110,19 @@ export function FlipCardView({
         <div className="flex flex-col gap-6 border-b border-zinc-200 bg-zinc-50/70 px-5 py-7 dark:border-zinc-800 dark:bg-zinc-950/40">
           <motion.div
             key={`deck-round-${round}`}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            initial={
+              prefersReducedMotion
+                ? false
+                : round > 0
+                  ? { opacity: 0.7, scale: 0.94, x: -8 }
+                  : { opacity: 0, y: 8 }
+            }
+            animate={
+              round > 0 && !prefersReducedMotion
+                ? { opacity: 1, scale: 1, x: [0, 8, -4, 0] }
+                : { opacity: 1, y: 0, scale: 1 }
+            }
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4"
           >
             {cards.map((slot) => {
@@ -126,6 +136,7 @@ export function FlipCardView({
                 <FlipCardTile
                   key={slot.slotId}
                   slot={slot}
+                  totalSlots={cards.length}
                   oddsPercent={revealedOdds}
                   disabled={phase !== "ready" || isRecording}
                   isDimmed={isDimmed}

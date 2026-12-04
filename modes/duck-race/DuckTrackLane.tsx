@@ -1,7 +1,9 @@
+// modes/duck-race/DuckTrackLane.tsx — Pond lane with lily pads, reeds, start gate, ripples, wake, finish arch, and SVG duck
 "use client";
 
 import { motion } from "motion/react";
 import type { DuckLane } from "./duck-race.logic";
+import { DuckIllustration } from "./DuckIllustration";
 
 interface DuckTrackLaneProps {
   lane: DuckLane;
@@ -32,7 +34,7 @@ export function DuckTrackLane({
 
   return (
     <div
-      className={`grid grid-cols-[120px_1fr] items-center gap-3 rounded-lg border px-2.5 py-2 transition-colors duration-150 sm:grid-cols-[172px_1fr] ${
+      className={`grid grid-cols-[120px_1fr] items-center gap-3 rounded-lg border px-2.5 py-1.5 transition-colors duration-150 sm:grid-cols-[172px_1fr] ${
         isWinner
           ? "border-emerald-600 bg-emerald-50/85 dark:border-emerald-400 dark:bg-emerald-950/45"
           : isLeader && isRacing
@@ -57,18 +59,52 @@ export function DuckTrackLane({
         </div>
       </div>
 
-      <div className="relative flex h-9 items-center overflow-hidden rounded-md bg-sky-100/75 px-1 dark:bg-sky-950/40">
+      <div className="relative flex h-12 items-center overflow-hidden rounded-md bg-gradient-to-b from-sky-100 via-sky-200/85 to-cyan-200/90 px-1.5 dark:from-sky-950/60 dark:via-sky-900/50 dark:to-cyan-950/70">
+        {/* Pond decor: reeds & lily pad */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 48"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-65"
+        >
+          <ellipse cx="90" cy="40" rx="11" ry="3.2" fill="#22c55e" fillOpacity="0.45" />
+          <path d="M88 40 L94 40 L90 42 Z" fill="#0ea5e9" fillOpacity="0.6" />
+          <ellipse cx="215" cy="11" rx="9" ry="2.6" fill="#16a34a" fillOpacity="0.4" />
+          <path d="M12 48 Q14 30 11 14 M16 48 Q19 32 17 18" stroke="#15803d" strokeWidth="1.5" fill="none" strokeOpacity="0.55" />
+          <path d="M150 24 Q175 21 200 24 T250 24" stroke="#ffffff" strokeWidth="1" strokeOpacity="0.45" fill="none" />
+        </svg>
+
+        {/* Start gate bar */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-5 w-1.5 bg-[repeating-linear-gradient(180deg,#18181b_0_4px,#ffffff_4px_8px)] opacity-60 dark:bg-[repeating-linear-gradient(180deg,#f4f4f5_0_4px,#27272a_4px_8px)]"
+          className="pointer-events-none absolute inset-y-1 left-1 w-1 rounded-full bg-amber-500/75"
         />
+
+        {/* Checkered finish arch */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-5 flex w-2.5 flex-col justify-between"
+        >
+          <span className="h-1.5 w-full rounded-t bg-amber-500" />
+          <span className="flex-1 bg-[repeating-linear-gradient(180deg,#18181b_0_4px,#ffffff_4px_8px)] opacity-75 dark:bg-[repeating-linear-gradient(180deg,#f4f4f5_0_4px,#27272a_4px_8px)]" />
+          <span className="h-1.5 w-full rounded-b bg-amber-500" />
+        </div>
+
+        {/* Wake trail while moving */}
+        {isRacing && translateX > 12 ? (
+          <div
+            aria-hidden="true"
+            style={{ width: `${Math.min(48, translateX)}px`, transform: `translate3d(${Math.max(0, translateX - 42)}px, 8px, 0)` }}
+            className="pointer-events-none absolute left-1 h-2 rounded-full bg-gradient-to-r from-transparent via-white/60 to-sky-100/80"
+          />
+        ) : null}
 
         <motion.div
           animate={{
             x: translateX,
             y: isRacing && !prefersReducedMotion ? [0, -2, 0] : 0,
-            rotate: isRacing && !prefersReducedMotion ? [0, -2.5, 1.5, 0] : 0,
-            scale: isWinner && !prefersReducedMotion ? 1.08 : 1,
+            rotate: isRacing && !prefersReducedMotion ? [0, -2, 1.5, 0] : 0,
+            scale: isWinner && !prefersReducedMotion ? 1.06 : 1,
           }}
           transition={{
             x: { duration: 0 },
@@ -82,36 +118,22 @@ export function DuckTrackLane({
                 : { duration: 0.12 },
             scale: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
           }}
-          className="relative z-10 flex items-center gap-1.5 will-change-transform"
+          className="relative z-10 flex items-center gap-1 will-change-transform"
         >
-          <svg
-            width="32"
-            height="24"
-            viewBox="0 0 36 28"
-            aria-hidden="true"
-            className="shrink-0 drop-shadow-xs"
-          >
-            <path
-              d="M4 17 C6 23, 24 24, 28 17 C29 14, 24 13, 21 13 C22 8, 19 4, 15 4 C11 4, 9 7, 10 11 C7 11, 3 13, 4 17 Z"
-              fill={lane.accentHex}
-            />
-            <path
-              d="M20 9 L26 10.5 L20 12 Z"
-              fill="#f59e0b"
-            />
-            <circle cx="16.5" cy="8.2" r="1.3" fill="#09090b" />
-            <path
-              d="M9 17.5 Q14 15 19 17.5"
-              fill="none"
-              stroke="#ffffff"
-              strokeOpacity="0.65"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
+          <DuckIllustration
+            seedId={lane.item.id}
+            label={lane.item.label}
+            detail="full"
+            isRacing={isRacing}
+            isLeader={isLeader}
+            isWinner={isWinner}
+            width={50}
+            height={38}
+            prefersReducedMotion={prefersReducedMotion}
+          />
 
           {isFinished ? (
-            <span className="font-mono text-[10px] font-semibold tabular-nums text-zinc-700 dark:text-zinc-200">
+            <span className="rounded bg-white/85 px-1 font-mono text-[10px] font-bold tabular-nums text-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-100">
               #{rankIndex + 1}
             </span>
           ) : null}

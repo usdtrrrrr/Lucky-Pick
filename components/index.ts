@@ -1,4 +1,5 @@
 export { AppShell } from "./AppShell";
+export { ArtGalleryView } from "./art/ArtGalleryView";
 export { CollapsibleOddsSection } from "./pick/CollapsibleOddsSection";
 export { PickResultModal } from "./pick/PickResultModal";
 export { SoundToggle } from "./SoundToggle";

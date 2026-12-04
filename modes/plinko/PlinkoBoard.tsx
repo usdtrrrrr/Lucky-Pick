@@ -1,13 +1,17 @@
-// modes/plinko/PlinkoBoard.tsx — SVG Plinko board with scaled pegs, ball, and seat-numbered narrow slots
+// modes/plinko/PlinkoBoard.tsx — Game-show wooden pegboard with chasing marquee bulbs, disc chip, and spotlight
 "use client";
 
 import type { PlinkoGeometry, PlinkoPeg, PlinkoSlot } from "./plinko.logic";
 import { PLINKO_SLOT_TOP_Y, PLINKO_WORLD_H, PLINKO_WORLD_W } from "./plinko-physics";
+import { PlinkoDiscChip } from "./PlinkoDiscChip";
+import { PLINKO_LABEL_MIN_WIDTH, PlinkoSlotsLayer } from "./PlinkoSlotsLayer";
 import type {
   PlinkoBallSquash,
   PlinkoPegEffect,
   PlinkoTrailPoint,
 } from "./usePlinko";
+
+export { PLINKO_LABEL_MIN_WIDTH };
 
 interface PlinkoBoardProps {
   slots: PlinkoSlot[];
@@ -23,13 +27,7 @@ interface PlinkoBoardProps {
 }
 
 const SLOT_H = 56;
-export const PLINKO_LABEL_MIN_WIDTH = 44;
-
-function fitLabel(label: string, widthPx: number): string {
-  const maxChars = Math.max(3, Math.floor(widthPx / 8.5));
-  if (label.length <= maxChars) return label;
-  return `${label.slice(0, maxChars - 1)}…`;
-}
+const MARQUEE_BULBS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export function PlinkoBoard({
   slots,
@@ -51,168 +49,162 @@ export function PlinkoBoard({
 
   const pegR = geometry.pegRadius;
   const ballR = geometry.ballRadius;
-  const ballStroke = Math.max(0.9, Math.min(2, ballR * 0.24));
+  const wonSlot =
+    isLanded && winningItemId
+      ? slots.find((s) => s.item.id === winningItemId) ?? null
+      : null;
 
   return (
-    <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white p-2 sm:p-3 dark:border-zinc-800 dark:bg-zinc-900">
-      <svg
-        viewBox={`0 0 ${PLINKO_WORLD_W} ${PLINKO_WORLD_H}`}
-        role="img"
-        aria-label={`Weighted Plinko pegboard with ${slots.length} slots`}
-        className="mx-auto h-auto max-h-[340px] w-full"
-      >
-        <circle
-          cx={PLINKO_WORLD_W / 2}
-          cy={18}
-          r={Math.max(5.5, ballR + 1.5)}
-          className="fill-zinc-200 dark:fill-zinc-800"
-        />
+    <div className="mx-auto flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-4 border-amber-900 bg-gradient-to-b from-amber-950 via-amber-900 to-zinc-950 shadow-lg">
+      {/* Illuminated Game-Show Marquee */}
+      <div className="flex items-center justify-between gap-2 border-b-2 border-amber-700 bg-gradient-to-r from-rose-900 via-amber-700 to-rose-900 px-3 py-1">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {MARQUEE_BULBS.slice(0, 4).map((b) => (
+            <span
+              key={`pl-l-${b}`}
+              style={{ animationDelay: `${b * 0.14}s` }}
+              className="lp-bulb h-2 w-2 rounded-full bg-amber-200"
+            />
+          ))}
+        </div>
+        <span className="rounded bg-zinc-950/90 px-3 py-0.5 font-mono text-[10px] font-black tracking-widest text-amber-300">
+          LUCKY PLINKO
+        </span>
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {MARQUEE_BULBS.slice(4).map((b) => (
+            <span
+              key={`pl-r-${b}`}
+              style={{ animationDelay: `${b * 0.14}s` }}
+              className="lp-bulb h-2 w-2 rounded-full bg-amber-200"
+            />
+          ))}
+        </div>
+      </div>
 
-        {pegs.map((peg) => {
-          const effect = pegEffects[peg.key];
-          const baseX = peg.x * PLINKO_WORLD_W;
-          const baseY = peg.y * PLINKO_WORLD_H;
-          const wobble = effect
-            ? Math.sin(effect.progress * Math.PI * 3) *
-              (1 - effect.progress) *
-              (pegR * 0.72) *
-              effect.strength
-            : 0;
-          const cx = baseX + (effect ? effect.dx * wobble : 0);
-          const cy = baseY + (effect ? effect.dy * wobble : 0);
-          const flashOpacity = effect ? Math.max(0, 1 - effect.progress) : 0;
+      {/* Wooden Pegboard SVG Stage */}
+      <div className="p-1.5 sm:p-2">
+        <svg
+          viewBox={`0 0 ${PLINKO_WORLD_W} ${PLINKO_WORLD_H}`}
+          role="img"
+          aria-label={`Weighted Plinko pegboard with ${slots.length} slots`}
+          className="mx-auto h-auto max-h-[320px] w-full rounded-lg"
+        >
+          <defs>
+            <linearGradient id="plinko-wood-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#451a03" />
+              <stop offset="55%" stopColor="#291206" />
+              <stop offset="100%" stopColor="#1c0d04" />
+            </linearGradient>
+            <linearGradient id="plinko-spotlight" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#fef08a" stopOpacity="0.04" />
+              <stop offset="70%" stopColor="#fef08a" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#fef08a" stopOpacity="0.38" />
+            </linearGradient>
+          </defs>
 
-          return (
-            <g key={peg.key}>
-              {effect ? (
+          <rect x="0" y="0" width={PLINKO_WORLD_W} height={PLINKO_WORLD_H} fill="url(#plinko-wood-bg)" />
+          {[100, 200, 300, 400, 500].map((gx) => (
+            <line
+              key={`grain-${gx}`}
+              x1={gx}
+              y1={0}
+              x2={gx}
+              y2={PLINKO_WORLD_H}
+              stroke="#92400e"
+              strokeOpacity="0.16"
+              strokeWidth="1.2"
+            />
+          ))}
+
+          {/* Festive top corner ribbons */}
+          <polygon points="0,0 56,0 0,34" fill="#e11d48" fillOpacity="0.82" />
+          <polygon
+            points={`${PLINKO_WORLD_W},0 ${PLINKO_WORLD_W - 56},0 ${PLINKO_WORLD_W},34`}
+            fill="#e11d48"
+            fillOpacity="0.82"
+          />
+
+          <circle
+            cx={PLINKO_WORLD_W / 2}
+            cy={18}
+            r={Math.max(6, ballR + 2.2)}
+            fill="#18181b"
+            stroke="#fbbf24"
+            strokeWidth="1.8"
+          />
+
+          {wonSlot ? (
+            <polygon
+              points={`${PLINKO_WORLD_W / 2 - 14},18 ${PLINKO_WORLD_W / 2 + 14},18 ${wonSlot.endX * PLINKO_WORLD_W},${PLINKO_SLOT_TOP_Y + SLOT_H} ${wonSlot.startX * PLINKO_WORLD_W},${PLINKO_SLOT_TOP_Y + SLOT_H}`}
+              fill="url(#plinko-spotlight)"
+              className="pointer-events-none"
+            />
+          ) : null}
+
+          {pegs.map((peg) => {
+            const effect = pegEffects[peg.key];
+            const baseX = peg.x * PLINKO_WORLD_W;
+            const baseY = peg.y * PLINKO_WORLD_H;
+            const wobble = effect
+              ? Math.sin(effect.progress * Math.PI * 3) * (1 - effect.progress) * (pegR * 0.72) * effect.strength
+              : 0;
+            const cx = baseX + (effect ? effect.dx * wobble : 0);
+            const cy = baseY + (effect ? effect.dy * wobble : 0);
+            const flashOpacity = effect ? Math.max(0, 1 - effect.progress) : 0;
+
+            return (
+              <g key={peg.key}>
+                {effect ? (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={pegR + effect.progress * (pegR * 1.65)}
+                    fill="none"
+                    stroke="#34d399"
+                    strokeOpacity={flashOpacity * 0.75}
+                    strokeWidth={Math.max(1, pegR * 0.35)}
+                  />
+                ) : null}
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={pegR + effect.progress * (pegR * 1.55)}
-                  fill="none"
-                  stroke="#10b981"
-                  strokeOpacity={flashOpacity * 0.65}
-                  strokeWidth={Math.max(1, pegR * 0.35)}
+                  r={effect ? pegR + flashOpacity * (pegR * 0.45) : pegR}
+                  fill={effect ? "#34d399" : "#f59e0b"}
+                  stroke="#451a03"
+                  strokeWidth="0.7"
                 />
-              ) : null}
+              </g>
+            );
+          })}
+
+          <PlinkoSlotsLayer
+            slots={slots}
+            winningItemId={winningItemId}
+            isLanded={isLanded}
+            showNumbersOnly={showNumbersOnly}
+          />
+
+          {trail.map((point, index) => {
+            const ratio = (index + 1) / (trail.length + 1);
+            return (
               <circle
-                cx={cx}
-                cy={cy}
-                r={effect ? pegR + flashOpacity * (pegR * 0.45) : pegR}
-                className={
-                  effect
-                    ? "fill-emerald-500 dark:fill-emerald-400"
-                    : "fill-zinc-400 dark:fill-zinc-600"
-                }
+                key={`trail-${index}`}
+                cx={point.x * PLINKO_WORLD_W}
+                cy={point.y * PLINKO_WORLD_H}
+                r={Math.max(1, ballR * (0.28 + ratio * 0.54))}
+                fill="#fde047"
+                fillOpacity={ratio * 0.32}
               />
+            );
+          })}
+
+          {ballPos ? (
+            <g transform={ballTransform}>
+              <PlinkoDiscChip radius={ballR} />
             </g>
-          );
-        })}
-
-        {slots.map((slot) => {
-          const rawW = (slot.endX - slot.startX) * PLINKO_WORLD_W;
-          const pad = Math.min(1.5, rawW * 0.08);
-          const x = slot.startX * PLINKO_WORLD_W + pad;
-          const width = Math.max(1.5, rawW - pad * 2);
-          const centerX = x + width / 2;
-          const isWinner = isLanded && winningItemId === slot.item.id;
-          const pct = (slot.poolProbability * 100).toFixed(0);
-          const showFullLabel = !showNumbersOnly && width >= PLINKO_LABEL_MIN_WIDTH;
-          const seatNum = `${slot.slotIndex + 1}`;
-          const centerY = PLINKO_SLOT_TOP_Y + SLOT_H / 2;
-
-          return (
-            <g key={slot.item.id}>
-              <rect
-                x={x}
-                y={PLINKO_SLOT_TOP_Y}
-                width={width}
-                height={SLOT_H}
-                rx={Math.min(6, width * 0.32)}
-                fill={slot.accentHex}
-                fillOpacity={isWinner ? 0.96 : isLanded ? 0.32 : 0.76}
-                stroke={isWinner ? "#10b981" : "transparent"}
-                strokeWidth={isWinner ? Math.min(2.5, Math.max(1.2, width * 0.2)) : 0}
-              />
-              {showFullLabel ? (
-                <>
-                  <text
-                    x={centerX}
-                    y={PLINKO_SLOT_TOP_Y + 24}
-                    textAnchor="middle"
-                    className="pointer-events-none select-none fill-white text-[10px] font-semibold"
-                  >
-                    {fitLabel(slot.item.label, width)}
-                  </text>
-                  <text
-                    x={centerX}
-                    y={PLINKO_SLOT_TOP_Y + 42}
-                    textAnchor="middle"
-                    className="pointer-events-none select-none fill-white/90 font-mono text-[9px]"
-                  >
-                    {pct}%
-                  </text>
-                </>
-              ) : width >= 15 ? (
-                <text
-                  x={centerX}
-                  y={centerY + 3.5}
-                  textAnchor="middle"
-                  className="pointer-events-none select-none fill-white font-mono text-[9px] font-semibold"
-                >
-                  {seatNum}
-                </text>
-              ) : width >= 8 ? (
-                <text
-                  x={centerX}
-                  y={centerY}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  transform={`rotate(-90 ${centerX} ${centerY})`}
-                  className="pointer-events-none select-none fill-white font-mono text-[7.5px] font-semibold"
-                >
-                  {seatNum}
-                </text>
-              ) : isWinner ? (
-                <text
-                  x={centerX}
-                  y={PLINKO_SLOT_TOP_Y - 5}
-                  textAnchor="middle"
-                  className="pointer-events-none select-none fill-emerald-600 font-mono text-[9px] font-bold dark:fill-emerald-400"
-                >
-                  #{seatNum}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-
-        {trail.map((point, index) => {
-          const ratio = (index + 1) / (trail.length + 1);
-          return (
-            <circle
-              key={`trail-${index}`}
-              cx={point.x * PLINKO_WORLD_W}
-              cy={point.y * PLINKO_WORLD_H}
-              r={Math.max(1, ballR * (0.28 + ratio * 0.56))}
-              className="fill-emerald-500 dark:fill-emerald-400"
-              fillOpacity={ratio * 0.28}
-            />
-          );
-        })}
-
-        {ballPos ? (
-          <g transform={ballTransform}>
-            <circle
-              cx={0}
-              cy={0}
-              r={ballR}
-              strokeWidth={ballStroke}
-              className="fill-emerald-600 stroke-white dark:fill-emerald-400 dark:stroke-zinc-950"
-            />
-          </g>
-        ) : null}
-      </svg>
+          ) : null}
+        </svg>
+      </div>
     </div>
   );
 }

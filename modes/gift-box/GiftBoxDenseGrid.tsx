@@ -1,7 +1,6 @@
-// modes/gift-box/GiftBoxDenseGrid.tsx — Self-fitting compact/dense gift-box grid with number-only tiles and large reveal spotlight
+// modes/gift-box/GiftBoxDenseGrid.tsx — Self-fitting compact/dense gift-box grid with mini wrapped boxes and rarity reveal spotlight
 "use client";
 
-import { Gift } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo } from "react";
 import { useElementSize } from "@/hooks";
@@ -13,6 +12,7 @@ import {
   type GiftBoxRarityTier,
   type GiftBoxSlot,
 } from "./gift-box.logic";
+import { GiftBoxArt } from "./GiftBoxArt";
 import type { GiftBoxPhase } from "./useGiftBox";
 
 interface GiftBoxDenseGridProps {
@@ -38,13 +38,6 @@ const TIER_BADGE_CLASSES: Record<GiftBoxRarityTier, string> = {
   Common:
     "border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
 };
-
-function getNumberSizeClass(tileWidth: number): string {
-  if (tileWidth < 54) return "text-xs";
-  if (tileWidth < 76) return "text-sm";
-  if (tileWidth < 104) return "text-base";
-  return "text-lg";
-}
 
 export function GiftBoxDenseGrid({
   boxes,
@@ -79,7 +72,8 @@ export function GiftBoxDenseGrid({
     () => boxes.find((box) => box.slotId === activeSlotId) ?? null,
     [activeSlotId, boxes]
   );
-  const numberSizeClass = getNumberSizeClass(layout.tileWidth);
+  const boxSvgSize = Math.max(30, Math.min(82, Math.floor(Math.min(layout.tileWidth, layout.tileHeight) * 0.84)));
+  const isLegendaryWin = winningTier === "Legendary";
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-b border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
@@ -102,7 +96,6 @@ export function GiftBoxDenseGrid({
           }}
         >
           {boxes.map((box) => {
-            const isShaking = box.state === "shaking";
             const isOpening = box.state === "opening";
             const isOpen = isOpening || box.state === "opened";
             const isDimmed = phase !== "ready" && activeSlotId !== box.slotId;
@@ -120,66 +113,32 @@ export function GiftBoxDenseGrid({
                     ? `Box ${box.boxNumber} opened: ${prize.label}`
                     : `Open gift box ${box.boxNumber}`
                 }
-                className={`group relative flex h-full w-full flex-col overflow-hidden rounded-lg border transition-[border-color,background-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600 disabled:cursor-default dark:focus-visible:outline-emerald-400 ${
+                className={`group relative flex h-full w-full items-center justify-center overflow-hidden rounded-lg border transition-[border-color,background-color,opacity,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 disabled:cursor-default ${
                   isOpen
-                    ? "border-emerald-600 bg-emerald-500 text-white dark:border-emerald-300 dark:bg-emerald-500 dark:text-zinc-950"
-                    : "border-zinc-300 bg-white hover:not-disabled:border-emerald-600 hover:not-disabled:bg-emerald-50/50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:not-disabled:border-emerald-400 dark:hover:not-disabled:bg-emerald-950/40"
-                } ${isDimmed ? "opacity-40" : "opacity-100"}`}
+                    ? "border-amber-400 bg-amber-50/90 dark:bg-amber-950/50"
+                    : "border-zinc-300/80 bg-white hover:not-disabled:scale-[1.03] hover:not-disabled:border-emerald-600 dark:border-zinc-700/80 dark:bg-zinc-900 dark:hover:not-disabled:border-emerald-400"
+                } ${isDimmed ? "opacity-35" : "opacity-100"}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-full shrink-0 ${
-                    isOpen
-                      ? "bg-emerald-700/35 dark:bg-zinc-950/25"
-                      : "bg-emerald-500/20 group-hover:not-disabled:bg-emerald-500/40 dark:bg-emerald-400/20"
-                  }`}
+                <GiftBoxArt
+                  seedId={box.slotId}
+                  boxNumber={box.boxNumber}
+                  detail="simple"
+                  boxState={box.state}
+                  tier={winningTier}
+                  sizePx={boxSvgSize}
+                  prefersReducedMotion={prefersReducedMotion}
+                  onShakeComplete={() => onShakeComplete(box.slotId, round)}
                 />
-                <div className="flex flex-1 items-center justify-center">
-                  {isOpen ? (
-                    <motion.div
-                      initial={
-                        prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }
-                      }
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0.01 }
-                          : { duration: 0.34, ease: [0.16, 1, 0.3, 1] }
-                      }
-                      onAnimationComplete={() => {
-                        if (isOpening) {
-                          onRevealComplete(box.slotId, round);
-                        }
-                      }}
-                      className="flex flex-col items-center justify-center gap-0.5"
-                    >
-                      <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="font-mono text-[11px] font-semibold tabular-nums">
-                        #{box.boxNumber}
-                      </span>
-                    </motion.div>
-                  ) : (
-                    <motion.span
-                      animate={
-                        isShaking && !prefersReducedMotion
-                          ? {
-                              x: [0, -4, 4, -3, 3, -1, 0],
-                              rotate: [0, -4, 4, -3, 3, -1, 0],
-                            }
-                          : { x: 0, rotate: 0 }
-                      }
-                      transition={{ duration: 0.42, ease: "easeInOut" }}
-                      onAnimationComplete={() => {
-                        if (isShaking) {
-                          onShakeComplete(box.slotId, round);
-                        }
-                      }}
-                      className={`font-mono font-semibold tabular-nums text-zinc-700 group-hover:not-disabled:text-emerald-700 dark:text-zinc-200 dark:group-hover:not-disabled:text-emerald-300 ${numberSizeClass}`}
-                    >
-                      {box.boxNumber}
-                    </motion.span>
-                  )}
-                </div>
+                {isOpening ? (
+                  <motion.span
+                    initial={prefersReducedMotion ? false : { scale: 0.7, opacity: 0.2 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={prefersReducedMotion ? { duration: 0.01 } : { duration: 0.34 }}
+                    onAnimationComplete={() => onRevealComplete(box.slotId, round)}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                  />
+                ) : null}
               </button>
             );
           })}
@@ -199,7 +158,13 @@ export function GiftBoxDenseGrid({
             aria-live="polite"
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
           >
-            <div className="max-w-lg rounded-2xl border-2 border-emerald-600 bg-white/95 px-6 py-5 text-center shadow-xl backdrop-blur-sm dark:border-emerald-400 dark:bg-zinc-900/95">
+            <div
+              className={`max-w-lg rounded-2xl border-2 bg-white/95 px-6 py-5 text-center backdrop-blur-sm dark:bg-zinc-900/95 ${
+                isLegendaryWin
+                  ? "border-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.55)]"
+                  : "border-emerald-500 shadow-xl"
+              }`}
+            >
               <div className="flex items-center justify-center gap-2">
                 <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   Box #{activeBox?.boxNumber ?? "?"} opened

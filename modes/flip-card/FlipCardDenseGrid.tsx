@@ -5,10 +5,13 @@ import { Check } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo } from "react";
 import { useElementSize } from "@/hooks";
+import { getSeededArtVariation } from "@/lib/art";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import { computeTileGridLayout } from "@/lib/pick/tile-grid-layout";
 import type { ModePickResult, PoolItem } from "@/types";
 import { getFlipCardWeight, type FlipCardSlot } from "./flip-card.logic";
+import { PokerCardBackSvg } from "./PokerCardBackSvg";
+import { PokerCardSuitCrest } from "./PokerCardSuitCrest";
 import type { FlipCardPhase } from "./useFlipCard";
 
 interface FlipCardDenseGridProps {
@@ -22,13 +25,6 @@ interface FlipCardDenseGridProps {
   prefersReducedMotion: boolean;
   onSelect: (slotId: string) => void;
   onFlipComplete: (slotId: string) => void;
-}
-
-function getNumberSizeClass(tileWidth: number): string {
-  if (tileWidth < 54) return "text-xs";
-  if (tileWidth < 76) return "text-sm";
-  if (tileWidth < 104) return "text-base";
-  return "text-lg";
 }
 
 export function FlipCardDenseGrid({
@@ -62,7 +58,7 @@ export function FlipCardDenseGrid({
     () => cards.find((card) => card.slotId === activeSlotId) ?? null,
     [activeSlotId, cards]
   );
-  const numberSizeClass = getNumberSizeClass(layout.tileWidth);
+  const winVariation = winningItem ? getSeededArtVariation(winningItem.id) : null;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-b border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
@@ -123,17 +119,19 @@ export function FlipCardDenseGrid({
                     }}
                     className="relative h-full w-full [transform-style:preserve-3d]"
                   >
-                    <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-zinc-300 bg-white transition-colors duration-150 [backface-visibility:hidden] group-hover:not-disabled:border-emerald-600 group-hover:not-disabled:bg-emerald-50/50 dark:border-zinc-700 dark:bg-zinc-900 dark:group-hover:not-disabled:border-emerald-400 dark:group-hover:not-disabled:bg-emerald-950/40">
-                      <span
-                        className={`font-mono font-semibold tabular-nums text-zinc-700 group-hover:not-disabled:text-emerald-700 dark:text-zinc-200 dark:group-hover:not-disabled:text-emerald-300 ${numberSizeClass}`}
-                      >
-                        {slot.slotNumber}
-                      </span>
+                    <div className="absolute inset-0 overflow-hidden rounded-lg [backface-visibility:hidden]">
+                      <PokerCardBackSvg
+                        seedId={slot.slotId}
+                        slotNumber={slot.slotNumber}
+                        palette={getSeededArtVariation(slot.slotId).palette}
+                        patternIndex={0}
+                        detail="simple"
+                      />
                     </div>
 
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-emerald-600 bg-emerald-500 text-white [transform:rotateY(180deg)] [backface-visibility:hidden] dark:border-emerald-300 dark:bg-emerald-500 dark:text-zinc-950">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-amber-400 bg-amber-500 text-zinc-950 [transform:rotateY(180deg)] [backface-visibility:hidden]">
                       <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="font-mono text-[11px] font-semibold tabular-nums">
+                      <span className="font-mono text-[11px] font-bold tabular-nums">
                         #{slot.slotNumber}
                       </span>
                     </div>
@@ -158,14 +156,27 @@ export function FlipCardDenseGrid({
             aria-live="polite"
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
           >
-            <div className="max-w-lg rounded-2xl border-2 border-emerald-600 bg-white/95 px-6 py-5 text-center shadow-xl backdrop-blur-sm dark:border-emerald-400 dark:bg-zinc-900/95">
-              <p className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                Card #{activeCard?.slotNumber ?? "?"} revealed
-              </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-zinc-950 text-balance sm:text-4xl dark:text-zinc-50">
+            <div className="relative max-w-lg overflow-hidden rounded-2xl border-2 border-amber-400 bg-white/95 px-6 py-5 text-center shadow-[0_0_24px_rgba(245,158,11,0.45)] backdrop-blur-sm dark:bg-zinc-900/95">
+              {!prefersReducedMotion ? (
+                <span aria-hidden="true" className="lp-shimmer-sweep" />
+              ) : null}
+              <div className="relative z-10 flex items-center justify-center gap-1.5">
+                {winVariation ? (
+                  <PokerCardSuitCrest
+                    suitIndex={winVariation.suitIndex}
+                    crestIndex={winVariation.crestIndex}
+                    palette={winVariation.palette}
+                    sizePx={18}
+                  />
+                ) : null}
+                <p className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
+                  Card #{activeCard?.slotNumber ?? "?"} revealed
+                </p>
+              </div>
+              <p className="relative z-10 mt-1 text-2xl font-bold tracking-tight text-zinc-950 text-balance sm:text-4xl dark:text-zinc-50">
                 {winningItem.label}
               </p>
-              <p className="mt-2 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+              <p className="relative z-10 mt-2 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                 Weight {formatWeight(getFlipCardWeight(winningItem))} ·{" "}
                 {(
                   (lastResult.probabilitiesByItemId[winningItem.id] ?? 0) * 100

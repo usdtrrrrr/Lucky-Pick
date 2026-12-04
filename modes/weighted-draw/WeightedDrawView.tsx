@@ -1,8 +1,10 @@
 "use client";
 
 import { Dices, RotateCcw } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import { useCallback } from "react";
 import { useCelebration } from "@/hooks";
+import { getArtDetailLevel } from "@/lib/art";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -17,7 +19,9 @@ export function WeightedDrawView({
   autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const { triggerCelebration } = useCelebration();
+  const detail = getArtDetailLevel(densityTier);
 
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
@@ -124,9 +128,12 @@ export function WeightedDrawView({
       </div>
 
       <WeightedDrawResultStage
+        items={pool.items}
         isRolling={isRolling}
         previewLabel={previewLabel}
         lastResult={lastResult}
+        detail={detail}
+        prefersReducedMotion={prefersReducedMotion}
       />
 
       <WeightedDrawOddsList

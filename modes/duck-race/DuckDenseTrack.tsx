@@ -9,6 +9,7 @@ import {
   computeDenseDuckLaneLayout,
   type DuckLane,
 } from "./duck-race.logic";
+import { DuckIllustration } from "./DuckIllustration";
 import type { DuckRacePhase } from "./useDuckRace";
 
 interface DuckDenseTrackProps {
@@ -50,11 +51,19 @@ export function DuckDenseTrack({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      <div className="relative flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-sky-50/75 p-2 dark:border-zinc-800 dark:bg-sky-950/25">
+      <div className="relative flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-gradient-to-b from-sky-100/80 to-cyan-100/75 p-2 dark:border-zinc-800 dark:from-sky-950/40 dark:to-cyan-950/35">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-2 right-3 z-10 w-1.5 bg-[repeating-linear-gradient(180deg,#18181b_0_4px,#ffffff_4px_8px)] opacity-60 dark:bg-[repeating-linear-gradient(180deg,#f4f4f5_0_4px,#27272a_4px_8px)]"
+          className="pointer-events-none absolute inset-y-2 left-2 z-10 w-1 rounded-full bg-amber-500/70"
         />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-2 right-3 z-10 flex w-2 flex-col justify-between"
+        >
+          <span className="h-2 w-full rounded-t bg-amber-500" />
+          <span className="flex-1 bg-[repeating-linear-gradient(180deg,#18181b_0_4px,#ffffff_4px_8px)] opacity-70 dark:bg-[repeating-linear-gradient(180deg,#f4f4f5_0_4px,#27272a_4px_8px)]" />
+          <span className="h-2 w-full rounded-b bg-amber-500" />
+        </div>
 
         <div
           ref={ref}
@@ -85,7 +94,7 @@ export function DuckDenseTrack({
                       : isLeader
                         ? "bg-sky-200/70 dark:bg-sky-800/40"
                         : lane.laneNumber % 2 === 0
-                          ? "bg-white/60 dark:bg-zinc-900/45"
+                          ? "bg-white/55 dark:bg-zinc-900/45"
                           : "bg-sky-100/55 dark:bg-sky-950/35"
                   }`}
                 >
@@ -95,20 +104,16 @@ export function DuckDenseTrack({
                     }}
                     className="relative z-10 flex items-center will-change-transform"
                   >
-                    <svg
+                    <DuckIllustration
+                      seedId={lane.item.id}
+                      detail="simple"
+                      isRacing={phase === "racing"}
+                      isLeader={isLeader}
+                      isWinner={isWinner}
                       width={layout.duckWidth}
                       height={layout.duckHeight}
-                      viewBox="0 0 36 28"
-                      aria-hidden="true"
-                      className="shrink-0"
-                    >
-                      <path
-                        d="M4 17 C6 23, 24 24, 28 17 C29 14, 24 13, 21 13 C22 8, 19 4, 15 4 C11 4, 9 7, 10 11 C7 11, 3 13, 4 17 Z"
-                        fill={lane.accentHex}
-                      />
-                      <path d="M20 9 L26 10.5 L20 12 Z" fill="#f59e0b" />
-                      <circle cx="16.5" cy="8.2" r="1.4" fill="#09090b" />
-                    </svg>
+                      prefersReducedMotion={prefersReducedMotion}
+                    />
                   </div>
                 </div>
               );

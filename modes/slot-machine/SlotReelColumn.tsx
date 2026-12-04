@@ -1,6 +1,9 @@
+// modes/slot-machine/SlotReelColumn.tsx — Glossy curved casino reel drum with spin motion blur and seeded drum faces
 "use client";
 
 import { motion } from "motion/react";
+import { getSeededArtVariation } from "@/lib/art";
+import type { ArtDetailLevel } from "@/types";
 import type { ReelPlan } from "./slot-machine.logic";
 import type { SlotMachinePhase } from "./useSlotMachine";
 
@@ -9,6 +12,7 @@ interface SlotReelColumnProps {
   spinRound: number;
   phase: SlotMachinePhase;
   isSettled: boolean;
+  detail: ArtDetailLevel;
   prefersReducedMotion: boolean;
   onReelComplete: (completedRound: number, reelIndex: number) => void;
 }
@@ -18,44 +22,58 @@ export function SlotReelColumn({
   spinRound,
   phase,
   isSettled,
+  detail,
   prefersReducedMotion,
   onReelComplete,
 }: SlotReelColumnProps) {
   const isLockedWinner =
     (phase === "spinning" && isSettled) || phase === "revealed";
-  const statusText =
-    phase === "ready"
-      ? "Ready"
-      : phase === "spinning" && !isSettled
-        ? "Spinning"
-        : "Locked";
+  const isActivelySpinning =
+    phase === "spinning" && !isSettled && !prefersReducedMotion;
+  const isFull = detail === "full";
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       <div
-        className={`relative h-[192px] overflow-hidden rounded-xl border bg-white transition-colors duration-200 dark:bg-zinc-900 ${
+        className={`relative h-[192px] overflow-hidden rounded-xl border-2 bg-gradient-to-b from-zinc-200 via-white to-zinc-200 shadow-inner transition-colors duration-200 dark:from-zinc-900 dark:via-zinc-800 dark:to-zinc-900 ${
           isLockedWinner
-            ? "border-emerald-600 dark:border-emerald-400"
-            : "border-zinc-300 dark:border-zinc-700"
+            ? "border-amber-400 ring-2 ring-amber-400/40"
+            : "border-zinc-500 dark:border-zinc-600"
         }`}
       >
+        {/* Center payline highlight lens */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 top-16 z-10 h-16 border-y transition-colors duration-200 ${
+          className={`pointer-events-none absolute inset-x-0 top-16 z-20 h-16 border-y-2 transition-colors duration-200 ${
             isLockedWinner
-              ? "border-emerald-500/70 bg-emerald-500/8 dark:border-emerald-400/60 dark:bg-emerald-400/10"
-              : "border-zinc-300/80 bg-zinc-100/40 dark:border-zinc-700/80 dark:bg-zinc-800/30"
+              ? "border-amber-500/80 bg-amber-300/15 dark:border-amber-400/75 dark:bg-amber-400/10"
+              : "border-zinc-400/70 bg-white/25 dark:border-zinc-600/70 dark:bg-white/5"
           }`}
         />
 
+        {/* Cylindrical top & bottom curvature shading */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-12 bg-gradient-to-b from-white via-white/75 to-transparent dark:from-zinc-900 dark:via-zinc-900/75"
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-14 bg-gradient-to-b from-zinc-900/45 via-zinc-900/15 to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-12 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-zinc-900 dark:via-zinc-900/75"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 bg-gradient-to-t from-zinc-900/45 via-zinc-900/15 to-transparent"
         />
+
+        {/* Diagonal glass gloss streak */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-2 z-20 w-4 bg-gradient-to-r from-white/40 to-transparent dark:from-white/10"
+        />
+
+        {/* Subtle motion blur streaks while spinning */}
+        {isActivelySpinning ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-amber-300/10 via-white/25 to-amber-300/10 backdrop-blur-[0.6px]"
+          />
+        ) : null}
 
         <motion.div
           key={`${spinRound}-${reel.reelIndex}`}
@@ -70,21 +88,30 @@ export function SlotReelColumn({
                 }
           }
           onAnimationComplete={() => onReelComplete(spinRound, reel.reelIndex)}
-          className="flex flex-col"
+          className={`flex flex-col ${isActivelySpinning ? "blur-[0.5px]" : ""}`}
         >
           {reel.strip.map((item, idx) => {
-            const isLandingRow =
-              idx === reel.targetIndex && isLockedWinner;
+            const isLandingRow = idx === reel.targetIndex && isLockedWinner;
+            const { palette } = getSeededArtVariation(item.id);
 
             return (
               <div
                 key={`${reel.reelIndex}-${idx}-${item.id}`}
-                className="flex h-16 shrink-0 items-center justify-center px-2.5 text-center"
+                className="flex h-16 shrink-0 items-center justify-center gap-1.5 border-b border-zinc-300/60 px-2 text-center dark:border-zinc-700/60"
               >
+                {isFull ? (
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: palette.primary }}
+                    className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/20"
+                  />
+                ) : null}
                 <span
-                  className={`truncate text-sm font-semibold tracking-tight transition-colors duration-150 ${
+                  className={`truncate font-semibold tracking-tight transition-colors duration-150 ${
+                    isFull ? "text-sm" : "text-xs"
+                  } ${
                     isLandingRow
-                      ? "text-emerald-700 dark:text-emerald-300"
+                      ? "font-bold text-amber-700 dark:text-amber-300"
                       : "text-zinc-900 dark:text-zinc-100"
                   }`}
                 >
@@ -96,18 +123,20 @@ export function SlotReelColumn({
         </motion.div>
       </div>
 
-      <div className="flex items-center justify-between px-1 text-[11px]">
-        <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-          Reel {reel.reelIndex + 1}
+      <div className="flex items-center justify-between px-1 text-[10px]">
+        <span className="font-mono tabular-nums text-zinc-400">
+          Drum {reel.reelIndex + 1}
         </span>
         <span
-          className={`font-medium ${
-            isLockedWinner
-              ? "text-emerald-700 dark:text-emerald-400"
-              : "text-zinc-400 dark:text-zinc-500"
+          className={`font-semibold ${
+            isLockedWinner ? "text-amber-300" : "text-zinc-400"
           }`}
         >
-          {statusText}
+          {phase === "ready"
+            ? "Ready"
+            : phase === "spinning" && !isSettled
+              ? "Spinning"
+              : "Locked"}
         </span>
       </div>
     </div>

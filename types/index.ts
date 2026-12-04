@@ -23,3 +23,9 @@ export type {
   RangePoolConfig,
   UpdatePoolInput,
 } from "./domain";
+
+export type {
+  ArtDetailLevel,
+  ArtPalette,
+  SeededArtVariation,
+} from "./art";

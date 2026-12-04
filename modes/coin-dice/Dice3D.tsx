@@ -1,6 +1,8 @@
+// modes/coin-dice/Dice3D.tsx — Rounded ivory 3D die with engraved corner pips and bold item label
 "use client";
 
 import { motion } from "motion/react";
+import { getSeededArtVariation } from "@/lib/art";
 import type { DieFaceSpec } from "./coin-dice.logic";
 import type { CoinDicePhase } from "./useCoinDice";
 
@@ -13,6 +15,15 @@ interface Dice3DProps {
   winningFaceIndex: number | null;
   prefersReducedMotion: boolean;
 }
+
+const PIP_COORDS: Record<number, ReadonlyArray<[number, number]>> = {
+  1: [[14, 14]],
+  2: [[8, 8], [20, 20]],
+  3: [[7, 7], [14, 14], [21, 21]],
+  4: [[8, 8], [20, 8], [8, 20], [20, 20]],
+  5: [[7, 7], [21, 7], [14, 14], [7, 21], [21, 21]],
+  6: [[8, 6], [20, 6], [8, 14], [20, 14], [8, 22], [20, 22]],
+};
 
 export function Dice3D({
   faces,
@@ -27,34 +38,63 @@ export function Dice3D({
     prefersReducedMotion ? 0.01 : phase === "tumbling" ? 1.22 : 0.65;
 
   return (
-    <div className="flex h-52 items-center justify-center [perspective:900px]">
+    <div className="flex h-44 items-center justify-center [perspective:900px]">
       <motion.div
         animate={{ rotateX, rotateY, rotateZ }}
         transition={{
           duration,
           ease: phase === "tumbling" ? [0.22, 0.72, 0.25, 1] : [0.22, 1, 0.36, 1],
         }}
-        className="relative h-[136px] w-[136px] [transform-style:preserve-3d]"
+        className="lp-die-3d relative h-[136px] w-[136px] [transform-style:preserve-3d]"
       >
         {faces.map((face) => {
           const isWinner = phase === "settled" && winningFaceIndex === face.faceIndex;
+          const pipNum = (face.faceIndex % 6) + 1;
+          const pips = PIP_COORDS[pipNum] ?? PIP_COORDS[1];
+          const { palette } = getSeededArtVariation(face.item.id);
 
           return (
             <div
               key={face.faceName}
               style={{ transform: face.faceTransform }}
-              className={`absolute inset-0 flex flex-col items-center justify-center rounded-xl border-2 px-2.5 text-center shadow-xs [backface-visibility:hidden] ${
+              className={`absolute inset-0 flex flex-col items-center justify-between overflow-hidden rounded-2xl border-2 p-2.5 text-center shadow-inner [backface-visibility:hidden] ${
                 isWinner
-                  ? "border-emerald-600 bg-emerald-50 text-zinc-950 dark:border-emerald-400 dark:bg-emerald-950/65 dark:text-zinc-50"
-                  : "border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  ? "border-amber-400 bg-gradient-to-br from-amber-50 via-white to-amber-100 text-zinc-950 ring-2 ring-amber-300/60"
+                  : "border-zinc-300 bg-gradient-to-br from-stone-50 via-white to-stone-200 text-zinc-900"
               }`}
             >
-              <span className="font-mono text-[10px] tabular-nums text-zinc-400 dark:text-zinc-500">
-                #{face.faceIndex + 1}
-              </span>
-              <span className="mt-1 line-clamp-3 text-xs font-semibold leading-snug text-balance">
+              {/* Recessed die pips SVG badge */}
+              <div className="flex w-full items-center justify-between">
+                <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">
+                  <rect
+                    x="1"
+                    y="1"
+                    width="26"
+                    height="26"
+                    rx="6"
+                    fill={palette.highlight}
+                    fillOpacity="0.45"
+                    stroke={palette.primary}
+                    strokeWidth="1"
+                  />
+                  {pips.map(([cx, cy], idx) => (
+                    <circle key={idx} cx={cx} cy={cy} r="2.3" fill="#18181b" />
+                  ))}
+                </svg>
+                <span className="font-mono text-[10px] font-bold text-zinc-500">
+                  #{pipNum}
+                </span>
+              </div>
+
+              <span className="line-clamp-3 text-xs font-bold leading-snug text-zinc-950 text-balance">
                 {face.item.label}
               </span>
+
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: palette.primary }}
+                className="h-1 w-10 rounded-full opacity-75"
+              />
             </div>
           );
         })}

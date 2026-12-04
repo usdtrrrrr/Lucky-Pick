@@ -8,6 +8,7 @@ import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { Coin3D } from "./Coin3D";
+import { CoinDiceFeltTable } from "./CoinDiceFeltTable";
 import {
   COIN_DICE_MAX_ITEMS,
   COIN_DICE_MIN_ITEMS,
@@ -124,28 +125,33 @@ export function CoinDiceView({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-5 border-b border-zinc-200 bg-zinc-50/70 px-5 py-8 dark:border-zinc-800 dark:bg-zinc-950/40">
-          {kind === "coin" ? (
-            <Coin3D
-              faces={faces}
-              rotateX={rotateX}
-              rotateY={rotateY}
-              rotateZ={rotateZ}
-              phase={phase}
-              winningFaceIndex={winningFaceIndex}
-              prefersReducedMotion={prefersReducedMotion}
-            />
-          ) : (
-            <Dice3D
-              faces={faces}
-              rotateX={rotateX}
-              rotateY={rotateY}
-              rotateZ={rotateZ}
-              phase={phase}
-              winningFaceIndex={winningFaceIndex}
-              prefersReducedMotion={prefersReducedMotion}
-            />
-          )}
+        <div className="flex flex-col items-center gap-5 border-b border-zinc-200 bg-zinc-50/70 px-5 py-6 dark:border-zinc-800 dark:bg-zinc-950/40">
+          <CoinDiceFeltTable
+            phase={phase}
+            prefersReducedMotion={prefersReducedMotion}
+          >
+            {kind === "coin" ? (
+              <Coin3D
+                faces={faces}
+                rotateX={rotateX}
+                rotateY={rotateY}
+                rotateZ={rotateZ}
+                phase={phase}
+                winningFaceIndex={winningFaceIndex}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            ) : (
+              <Dice3D
+                faces={faces}
+                rotateX={rotateX}
+                rotateY={rotateY}
+                rotateZ={rotateZ}
+                phase={phase}
+                winningFaceIndex={winningFaceIndex}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            )}
+          </CoinDiceFeltTable>
 
           <div className="min-h-[60px] text-center">
             <AnimatePresence mode="wait">

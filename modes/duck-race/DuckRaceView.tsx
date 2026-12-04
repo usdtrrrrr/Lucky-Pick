@@ -11,6 +11,7 @@ import type { ModeRendererProps } from "../mode-module.interface";
 import { DuckDenseTrack } from "./DuckDenseTrack";
 import { DuckPhotoFinishBanner } from "./DuckPhotoFinishBanner";
 import { DuckRaceOddsList } from "./DuckRaceOddsList";
+import { DuckTopThreePodium } from "./DuckTopThreePodium";
 import { DuckTrackLane } from "./DuckTrackLane";
 import { useDuckRace } from "./useDuckRace";
 
@@ -228,6 +229,10 @@ export function DuckRaceView({
             </AnimatePresence>
           </div>
         )}
+
+        {phase === "finished" && !isDenseLayout ? (
+          <DuckTopThreePodium rankings={rankings} />
+        ) : null}
       </div>
 
       <DuckRaceOddsList

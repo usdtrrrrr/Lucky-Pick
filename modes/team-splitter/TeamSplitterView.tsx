@@ -133,6 +133,9 @@ export function TeamSplitterView({
         <TeamColumnsGrid
           teams={teams}
           phase={phase}
+          densityTier={densityTier}
+          dealtCount={dealtCount}
+          totalCards={totalCards}
           prefersReducedMotion={prefersReducedMotion}
         />
 
