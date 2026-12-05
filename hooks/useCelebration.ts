@@ -13,7 +13,9 @@ import {
   launchConfettiBurst,
   onMuteActivated,
   planPacingAudioCues,
+  playDuckQuackCue,
   playTickTone,
+  playWaterSplashCue,
   playWinTone,
   readMutedPreference,
   stopAllPacingAudio,
@@ -41,6 +43,8 @@ export interface UseCelebrationResult {
   toggleMute: () => void;
   triggerTick: (options?: TickToneOptions) => void;
   triggerPhaseCue: (cue: PacingAudioCue, durationMs?: number) => void;
+  triggerDuckQuack: () => void;
+  triggerWaterSplash: () => void;
   startPacingCues: (
     modeId: ModeId,
     dramaLevel: DramaLevel,
@@ -122,6 +126,16 @@ export function useCelebration(): UseCelebrationResult {
     [prefersReducedMotion]
   );
 
+  const triggerDuckQuack = useCallback(() => {
+    if (prefersReducedMotion) return;
+    playDuckQuackCue(readMutedPreference());
+  }, [prefersReducedMotion]);
+
+  const triggerWaterSplash = useCallback(() => {
+    if (prefersReducedMotion) return;
+    playWaterSplashCue(readMutedPreference());
+  }, [prefersReducedMotion]);
+
   const startPacingCues = useCallback(
     (modeId: ModeId, dramaLevel: DramaLevel, options?: PlanPacingCuesOptions) => {
       if (prefersReducedMotion || readMutedPreference()) {
@@ -167,6 +181,8 @@ export function useCelebration(): UseCelebrationResult {
     toggleMute,
     triggerTick,
     triggerPhaseCue,
+    triggerDuckQuack,
+    triggerWaterSplash,
     startPacingCues,
     stopPacingCues,
     triggerCelebration,

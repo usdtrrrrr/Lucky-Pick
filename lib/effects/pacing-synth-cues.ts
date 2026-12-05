@@ -169,3 +169,75 @@ export function playDrumrollCue(
     // Ignore Web Audio errors.
   }
 }
+
+export function playDuckQuackCue(muted = readMutedPreference()): void {
+  if (muted) return;
+  const ctx = getOrCreateAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.16);
+
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1250, now);
+    filter.frequency.exponentialRampToValueAtTime(800, now + 0.16);
+    filter.Q.value = 2.4;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.07, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.19);
+  } catch {
+    // Ignore Web Audio errors.
+  }
+}
+
+export function playWaterSplashCue(muted = readMutedPreference()): void {
+  if (muted) return;
+  const ctx = getOrCreateAudioContext();
+  if (!ctx) return;
+
+  try {
+    const bufferLen = Math.floor(ctx.sampleRate * 0.12);
+    const noiseBuffer = ctx.createBuffer(1, bufferLen, ctx.sampleRate);
+    const channel = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferLen; i += 1) {
+      channel[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferLen * 0.4));
+    }
+
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    src.buffer = noiseBuffer;
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(2200, now);
+    filter.frequency.exponentialRampToValueAtTime(380, now + 0.12);
+
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    src.start(now);
+    src.stop(now + 0.13);
+  } catch {
+    // Ignore Web Audio errors.
+  }
+}

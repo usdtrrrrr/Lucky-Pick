@@ -3,8 +3,10 @@
 
 import { motion } from "motion/react";
 import type { ArtDetailLevel } from "@/types";
+import type { VietnameseNameParts } from "@/lib/pick/vietnamese-name-splitter";
 import type { ReelPlan } from "./slot-machine.logic";
 import { SlotLeverArt } from "./SlotLeverArt";
+import { SlotMergeNameplate } from "./SlotMergeNameplate";
 import { SlotReelColumn } from "./SlotReelColumn";
 import type { SlotMachinePhase } from "./useSlotMachine";
 
@@ -21,6 +23,8 @@ interface SlotCabinetFrameProps {
   prefersReducedMotion: boolean;
   wonLabel: string | null;
   onPullLever: () => void;
+  isSplitMode?: boolean;
+  winnerParts?: VietnameseNameParts | null;
 }
 
 const MARQUEE_BULBS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -46,6 +50,8 @@ export function SlotCabinetFrame({
   prefersReducedMotion,
   wonLabel,
   onPullLever,
+  isSplitMode = false,
+  winnerParts = null,
 }: SlotCabinetFrameProps) {
   const isRevealed = phase === "revealed";
 
@@ -69,7 +75,11 @@ export function SlotCabinetFrame({
 
           <div className="flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-zinc-950/90 px-3 py-0.5 shadow-inner">
             <span className="font-mono text-[11px] font-black tracking-widest text-amber-300">
-              {isTeasingReel3 ? "2 MATCHED · FINAL REEL" : "LUCKY 777"}
+              {isTeasingReel3
+                ? "2 MATCHED · FINAL REEL"
+                : isSplitMode
+                  ? "HỌ · ĐỆM · TÊN"
+                  : "LUCKY 777"}
             </span>
           </div>
 
@@ -114,6 +124,7 @@ export function SlotCabinetFrame({
                 isSettled={Boolean(settledReels[reel.reelIndex])}
                 isTeasing={isTeasingReel3 && reel.reelIndex === 2}
                 isSkipped={isSkipped}
+                isSplitMode={isSplitMode}
                 detail={detail}
                 prefersReducedMotion={prefersReducedMotion}
               />
@@ -135,6 +146,17 @@ export function SlotCabinetFrame({
               strokeWidth="1.2"
             />
           </svg>
+
+          {/* Split Name Merge Overlay */}
+          {isSplitMode && (phase === "beat" || phase === "revealed") && winnerParts && wonLabel ? (
+            <div className="pointer-events-none absolute inset-x-4 top-1/2 z-30 -translate-y-1/2">
+              <SlotMergeNameplate
+                parts={winnerParts}
+                fullName={wonLabel}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            </div>
+          ) : null}
 
           {/* Win Coin Shower */}
           {isRevealed && !prefersReducedMotion ? (

@@ -23,7 +23,7 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
   primary:
     "border-2 border-rose-800 bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 text-white shadow-[0_4px_0_#881337] hover:brightness-105 active:translate-y-1 active:shadow-[0_1px_0_#881337] dark:border-rose-950 dark:from-rose-500 dark:via-rose-600 dark:to-rose-800 dark:shadow-[0_4px_0_#4c0519] dark:active:shadow-[0_1px_0_#4c0519]",
   secondary:
-    "border-2 border-zinc-300 bg-gradient-to-b from-white via-zinc-50 to-zinc-100 text-zinc-900 shadow-[0_4px_0_#cbd5e1] hover:brightness-102 active:translate-y-1 active:shadow-[0_1px_0_#cbd5e1] dark:border-zinc-700 dark:bg-gradient-to-b dark:from-zinc-800 dark:via-zinc-850 dark:to-zinc-900 dark:text-zinc-100 dark:shadow-[0_4px_0_#09090b] dark:active:shadow-[0_1px_0_#09090b]",
+    "border-2 border-zinc-300 bg-gradient-to-b from-white via-zinc-50 to-zinc-100 text-zinc-900 shadow-[0_4px_0_#cbd5e1] hover:brightness-102 active:translate-y-1 active:shadow-[0_1px_0_#cbd5e1] dark:border-amber-400/80 dark:bg-gradient-to-b dark:from-[#181a2e] dark:via-[#101222] dark:to-[#090a16] dark:text-[#fffbeb] dark:shadow-[0_4px_0_#451a03] dark:hover:brightness-110 dark:active:shadow-[0_1px_0_#451a03]",
   gold:
     "border-2 border-amber-600 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 text-zinc-950 shadow-[0_4px_0_#92400e] hover:brightness-105 active:translate-y-1 active:shadow-[0_1px_0_#92400e] dark:border-amber-500 dark:from-amber-400 dark:to-amber-600 dark:shadow-[0_4px_0_#78350f] dark:active:shadow-[0_1px_0_#78350f]",
   ghost:

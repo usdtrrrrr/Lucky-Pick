@@ -26,37 +26,39 @@ export function ThemeToggle() {
   }, [setTheme]);
 
   const isDark = theme === "dark";
+  const actionLabel = isDark ? "Switch to Day theme" : "Switch to Night theme";
 
   return (
     <Button
       variant="secondary"
       size="sm"
       onClick={toggleTheme}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={actionLabel}
+      aria-label={actionLabel}
       icon={
         <span className="relative flex h-3.5 w-3.5 items-center justify-center">
           <AnimatePresence mode="wait" initial={false}>
             {isDark ? (
               <motion.span
-                key="sun"
+                key="moon"
                 initial={{ opacity: 0, rotate: -30, scale: 0.85 }}
                 animate={{ opacity: 1, rotate: 0, scale: 1 }}
                 exit={{ opacity: 0, rotate: 30, scale: 0.85 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="flex items-center justify-center"
               >
-                <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <Moon className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
               </motion.span>
             ) : (
               <motion.span
-                key="moon"
+                key="sun"
                 initial={{ opacity: 0, rotate: 30, scale: 0.85 }}
                 animate={{ opacity: 1, rotate: 0, scale: 1 }}
                 exit={{ opacity: 0, rotate: -30, scale: 0.85 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="flex items-center justify-center"
               >
-                <Moon className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                <Sun className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
               </motion.span>
             )}
           </AnimatePresence>

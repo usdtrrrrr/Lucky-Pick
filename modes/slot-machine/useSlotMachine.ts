@@ -1,8 +1,12 @@
-// modes/slot-machine/useSlotMachine.ts — Paced 3-reel slot machine hook with drama scaling, tease state, beat pause, and Skip
+// modes/slot-machine/useSlotMachine.ts — Paced 3-reel slot machine hook with name-splitting, drama scaling, tease state, beat pause, and Skip
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDramaLevel } from "@/hooks";
+import {
+  isPersonNameList,
+  type VietnameseNameParts,
+} from "@/lib/pick/vietnamese-name-splitter";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
@@ -23,6 +27,10 @@ export interface UseSlotMachineResult {
   settledReels: boolean[];
   isTeasingReel3: boolean;
   isSkipped: boolean;
+  isPersonName: boolean;
+  splitMode: boolean;
+  winnerParts: VietnameseNameParts | null;
+  toggleSplitMode: () => void;
   lastResult: ModePickResult | null;
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
@@ -39,19 +47,28 @@ export function useSlotMachine({
   onPickComplete,
 }: ModeRendererProps): UseSlotMachineResult {
   const { dramaLevel, prefersReducedMotion } = useDramaLevel();
+  const isPersonName = useMemo(() => isPersonNameList(pool.items), [pool.items]);
+  const [splitMode, setSplitMode] = useState<boolean>(() => isPersonNameList(pool.items));
+  const [winnerParts, setWinnerParts] = useState<VietnameseNameParts | null>(null);
+  const [prevPoolId, setPrevPoolId] = useState(pool.id);
+  const [isTeaseSpin, setIsTeaseSpin] = useState(false);
   const [spinRound, setSpinRound] = useState(0);
   const [phase, setPhase] = useState<SlotMachinePhase>("ready");
   const [reels, setReels] = useState<ReelPlan[]>(() =>
-    buildInitialReels(pool.items)
+    buildInitialReels(pool.items, isPersonNameList(pool.items))
   );
-  const [settledReels, setSettledReels] = useState<boolean[]>([
-    false,
-    false,
-    false,
-  ]);
+  const [settledReels, setSettledReels] = useState<boolean[]>([false, false, false]);
   const [isSkipped, setIsSkipped] = useState(false);
   const [lastResult, setLastResult] = useState<ModePickResult | null>(null);
   const [leverPulled, setLeverPulled] = useState(false);
+
+  if (pool.id !== prevPoolId) {
+    setPrevPoolId(pool.id);
+    const shouldSplit = isPersonNameList(pool.items);
+    setSplitMode(shouldSplit);
+    setReels(buildInitialReels(pool.items, shouldSplit));
+    setWinnerParts(null);
+  }
 
   const activeRoundRef = useRef(0);
   const activePlanRef = useRef<SlotSpinPlan | null>(null);
@@ -74,6 +91,15 @@ export function useSlotMachine({
       clearTimers();
     };
   }, [clearTimers]);
+
+  const toggleSplitMode = useCallback(() => {
+    if (phase === "spinning" || phase === "beat") return;
+    setSplitMode((prev) => {
+      const next = !prev;
+      setReels(buildInitialReels(pool.items, next));
+      return next;
+    });
+  }, [phase, pool.items]);
 
   const { totalWeight, probabilitiesByItemId } = useMemo(
     () => computeSlotMachineProbabilities(pool.items),
@@ -119,11 +145,14 @@ export function useSlotMachine({
       pool,
       reels,
       prefersReducedMotion,
-      dramaLevel
+      dramaLevel,
+      splitMode
     );
     activePlanRef.current = plan;
     setSpinRound(nextRound);
     setReels(plan.reels);
+    setWinnerParts(plan.winnerParts ?? null);
+    setIsTeaseSpin(Boolean(plan.isTease));
     setIsSkipped(false);
     setLastResult(null);
 
@@ -176,12 +205,17 @@ export function useSlotMachine({
     pool,
     prefersReducedMotion,
     reels,
+    splitMode,
   ]);
 
   useAutoRunTrigger(autoRunToken, handlePullLever);
 
   const isTeasingReel3 =
-    phase === "spinning" && settledReels[0] && settledReels[1] && !settledReels[2];
+    phase === "spinning" &&
+    settledReels[0] &&
+    settledReels[1] &&
+    !settledReels[2] &&
+    (isTeaseSpin || !splitMode);
 
   return {
     spinRound,
@@ -190,6 +224,10 @@ export function useSlotMachine({
     settledReels,
     isTeasingReel3,
     isSkipped,
+    isPersonName,
+    splitMode,
+    winnerParts,
+    toggleSplitMode,
     lastResult,
     totalWeight,
     probabilitiesByItemId,

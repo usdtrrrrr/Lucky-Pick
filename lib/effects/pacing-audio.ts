@@ -12,13 +12,20 @@ import {
   createPacingCueController,
   type PacingCueController,
 } from "./pacing-cues.logic";
-import { playDrumrollCue, playHeartbeatPulseCue } from "./pacing-synth-cues";
+import {
+  playDrumrollCue,
+  playDuckQuackCue,
+  playHeartbeatPulseCue,
+  playWaterSplashCue,
+} from "./pacing-synth-cues";
 import { playTickTone, playWinTone } from "./sound-synth";
 
 export {
   getActivePacingAudioNodeCount,
   playDrumrollCue,
+  playDuckQuackCue,
   playHeartbeatPulseCue,
+  playWaterSplashCue,
   stopActiveContinuousCues,
   stopAllPacingAudio,
 };

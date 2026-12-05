@@ -112,7 +112,7 @@ console.log("\n=== Task 2 Verification: Slot Machine ===");
 for (const level of DRAMA_LEVELS) {
   const timeline = resolveModePacingTimeline("slot-machine", level, false);
   const schedule = computeSlotPacingSchedule(level, false);
-  const plan = createSlotSpinPlan(samplePool, [], false, level, () => 0.35);
+  const plan = createSlotSpinPlan(samplePool, [], false, level, false, () => 0.35);
 
   assert.equal(schedule.revealAtMs, timeline.totalMs);
   assert(schedule.reelStopAtMs[0] < schedule.reelStopAtMs[1]);

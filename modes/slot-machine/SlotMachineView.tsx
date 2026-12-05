@@ -1,18 +1,16 @@
 // modes/slot-machine/SlotMachineView.tsx — Casino cabinet slot machine view keeping weighted reel draw logic
 "use client";
 
-import { Play, RotateCcw } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Play, RotateCcw, Split } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { ModeTopBarControls } from "@/components";
 import { useCelebration, useModePacingAudio } from "@/hooks";
 import { getArtDetailLevel } from "@/lib/art";
-import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
-import { getSlotItemWeight, SLOT_REEL_COUNT } from "./slot-machine.logic";
 import { SlotCabinetFrame } from "./SlotCabinetFrame";
 import { SlotMachineOddsList } from "./SlotMachineOddsList";
+import { SlotStatusIndicator } from "./SlotStatusIndicator";
 import { useSlotMachine } from "./useSlotMachine";
 
 export function SlotMachineView({
@@ -39,6 +37,10 @@ export function SlotMachineView({
     settledReels,
     isTeasingReel3,
     isSkipped,
+    isPersonName,
+    splitMode,
+    winnerParts,
+    toggleSplitMode,
     lastResult,
     probabilitiesByItemId,
     prefersReducedMotion,
@@ -108,6 +110,23 @@ export function SlotMachineView({
         isRunning={isBusy && !isRecording}
         onSkip={handleSkip}
       >
+        {isPersonName ? (
+          <button
+            type="button"
+            onClick={toggleSplitMode}
+            disabled={isBusy}
+            title={splitMode ? "Switch to whole names reel" : "Tách họ tên thành 3 cuộn: Họ, Tên đệm, Tên"}
+            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              splitMode
+                ? "border-amber-400 bg-amber-500/20 text-amber-300 dark:border-amber-400 dark:bg-amber-400/20 dark:text-amber-200"
+                : "border-zinc-600 bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400"
+            } disabled:cursor-not-allowed disabled:opacity-50`}
+          >
+            <Split className="h-3 w-3" aria-hidden="true" />
+            <span>{splitMode ? "Tách họ tên" : "Nguyên tên"}</span>
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={handlePullLever}
@@ -142,75 +161,19 @@ export function SlotMachineView({
           detail={detail}
           prefersReducedMotion={prefersReducedMotion}
           wonLabel={winningItem?.label ?? null}
+          isSplitMode={splitMode}
+          winnerParts={winnerParts}
           onPullLever={handlePullLever}
         />
 
-        <div className="min-h-[48px] shrink-0 text-center">
-          <AnimatePresence mode="wait">
-            {isBusy ? (
-              <motion.div
-                key={`slot-${phase}-${isTeasingReel3 ? "tease" : "spin"}`}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14 }}
-                className="space-y-0.5"
-              >
-                <p
-                  className={`text-xs font-medium ${
-                    isTeasingReel3
-                      ? "text-rose-600 dark:text-rose-400"
-                      : "text-emerald-700 dark:text-emerald-400"
-                  }`}
-                >
-                  {phase === "beat"
-                    ? "All reels locked..."
-                    : isTeasingReel3
-                      ? "First two match! Final drum crawling..."
-                      : `Reels locking (${settledCount}/${SLOT_REEL_COUNT})`}
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {phase === "beat"
-                    ? "Holding for jackpot confirmation"
-                    : "Each drum locks sequentially onto the weighted winner"}
-                </p>
-              </motion.div>
-            ) : winningItem && lastResult ? (
-              <motion.div
-                key={lastResult.executedAt}
-                initial={{ opacity: 0, scale: 0.96, y: 6 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-0.5"
-              >
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  All three reels matched
-                </p>
-                <p className="text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50">
-                  {winningItem.label}
-                </p>
-                <p className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                  Weight {formatWeight(getSlotItemWeight(winningItem))} ·{" "}
-                  {((lastResult.probabilitiesByItemId[winningItem.id] ?? 0) * 100).toFixed(1)}% base odds
-                </p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="slot-ready"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.14 }}
-                className="space-y-0.5"
-              >
-                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Pull the lever to spin the casino drums
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <SlotStatusIndicator
+          phase={phase}
+          isTeasingReel3={isTeasingReel3}
+          settledCount={settledCount}
+          winningItem={winningItem}
+          lastResult={lastResult}
+          isSplitMode={splitMode}
+        />
       </div>
 
       <SlotMachineOddsList

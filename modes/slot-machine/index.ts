@@ -20,7 +20,6 @@ export {
   createSlotSpinPlan,
   getSlotItemWeight,
   pickWeightedSlotItem,
-  resolveAlignedItemAtY,
   runSlotMachine,
   SLOT_MACHINE_MODE_ID,
   SLOT_REEL_COUNT,
