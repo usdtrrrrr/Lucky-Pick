@@ -1,4 +1,4 @@
-// modes/weighted-draw/LotteryWinnerPresenter.tsx — Winner pedestal card with brass holder and flipping nameplate
+// modes/weighted-draw/LotteryWinnerPresenter.tsx — Winner pedestal card with brass holder, beat tension, and flipping nameplate
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
@@ -6,10 +6,12 @@ import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult, PoolItem } from "@/types";
 import { LotteryBallArt } from "./LotteryBallArt";
 import { getItemWeight } from "./weighted-draw.logic";
+import type { WeightedDrawPhase } from "./weighted-draw-pacing";
 
 interface LotteryWinnerPresenterProps {
   items: PoolItem[];
-  isRolling: boolean;
+  phase: WeightedDrawPhase;
+  nameplateFlipMs?: number;
   previewLabel: string | null;
   lastResult: ModePickResult | null;
   prefersReducedMotion: boolean;
@@ -17,34 +19,49 @@ interface LotteryWinnerPresenterProps {
 
 export function LotteryWinnerPresenter({
   items,
-  isRolling,
+  phase,
+  nameplateFlipMs = 800,
   previewLabel,
   lastResult,
   prefersReducedMotion,
 }: LotteryWinnerPresenterProps) {
   const leadWinner = lastResult?.selectedItems[0] ?? null;
   const leadIndex = leadWinner ? items.findIndex((i) => i.id === leadWinner.id) : 0;
+  const isWaitingStage =
+    phase === "tumble" || phase === "tube-rise" || phase === "pre-flip-beat";
+  const showWinner =
+    (phase === "nameplate-flip" || phase === "complete") &&
+    leadWinner !== null &&
+    lastResult !== null;
 
   return (
     <div className="flex min-w-[210px] flex-col items-center justify-center rounded-2xl border border-rose-300/60 arcade-floor px-4 py-4 shadow-sm dark:border-amber-400/30">
       <AnimatePresence mode="wait">
-        {isRolling ? (
+        {isWaitingStage ? (
           <motion.div
-            key={`rolling-${previewLabel ?? "tick"}`}
+            key={`waiting-${phase}-${previewLabel ?? "none"}`}
             initial={prefersReducedMotion ? false : { opacity: 0.5, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.08 }}
+            transition={{ duration: 0.1 }}
             className="flex flex-col items-center gap-2 text-center"
           >
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              Drawing ball...
+              {phase === "tumble"
+                ? "Mixing chamber..."
+                : phase === "tube-rise"
+                  ? "Rising up chute..."
+                  : "Poised at latch..."}
             </span>
             <p className="max-w-[190px] truncate text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {previewLabel ?? "Mixing"}
+              {phase === "tumble"
+                ? (previewLabel ?? "Mixing")
+                : phase === "tube-rise"
+                  ? "Extracting ball"
+                  : "Hold for reveal"}
             </p>
           </motion.div>
-        ) : leadWinner && lastResult ? (
+        ) : showWinner ? (
           <motion.div
             key={lastResult.executedAt}
             initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.85 }}
@@ -63,9 +80,16 @@ export function LotteryWinnerPresenter({
             <div className="-mt-2 h-2 w-14 rounded-full bg-gradient-to-r from-amber-600 via-amber-400 to-amber-600 shadow-xs" />
 
             <motion.div
-              initial={prefersReducedMotion ? false : { rotateX: -85, opacity: 0 }}
+              initial={prefersReducedMotion ? false : { rotateX: -88, opacity: 0 }}
               animate={{ rotateX: 0, opacity: 1 }}
-              transition={{ duration: 0.32, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0.01 }
+                  : {
+                      duration: Math.max(0.24, (nameplateFlipMs * 0.72) / 1000),
+                      ease: [0.16, 1, 0.3, 1],
+                    }
+              }
               className="rounded-lg border border-amber-400/70 bg-amber-50/90 px-3 py-1.5 shadow-xs dark:bg-amber-950/50"
             >
               <p className="max-w-[200px] truncate text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">

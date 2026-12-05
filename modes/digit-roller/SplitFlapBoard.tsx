@@ -65,9 +65,11 @@ export function SplitFlapBoard({
       ? "ROLLING"
       : phase === "suspense"
         ? "FINAL FLAP"
-        : phase === "settled"
-          ? "LOCKED"
-          : "READY";
+        : phase === "beat"
+          ? "FINAL HOLD"
+          : phase === "settled"
+            ? "LOCKED"
+            : "READY";
 
   return (
     /* Thin outer brass frame */
@@ -133,6 +135,7 @@ export function SplitFlapBoard({
                     slot={slot}
                     slotCount={slotCount}
                     isLocked={index < lockedCount}
+                    isLastSlot={index === activePlan.slots.length - 1}
                     isSuspenseTarget={
                       phase === "suspense" && index === activePlan.slots.length - 1
                     }

@@ -13,21 +13,20 @@ import {
   type GiftBoxSlot,
 } from "./gift-box.logic";
 import { GiftBoxArt } from "./GiftBoxArt";
-import type { GiftBoxPhase } from "./useGiftBox";
+import type { GiftBoxPhase, GiftBoxPhaseDurations } from "./useGiftBox";
 
 interface GiftBoxDenseGridProps {
   boxes: GiftBoxSlot[];
   round: number;
   phase: GiftBoxPhase;
   activeSlotId: string | null;
+  phaseDurations: GiftBoxPhaseDurations;
   winningItem: PoolItem | null;
   winningTier: GiftBoxRarityTier | null;
   lastResult: ModePickResult | null;
   isRecording: boolean;
   prefersReducedMotion: boolean;
   onSelect: (slotId: string) => void;
-  onShakeComplete: (slotId: string, round: number) => void;
-  onRevealComplete: (slotId: string, round: number) => void;
 }
 
 const TIER_BADGE_CLASSES: Record<GiftBoxRarityTier, string> = {
@@ -44,14 +43,13 @@ export function GiftBoxDenseGrid({
   round,
   phase,
   activeSlotId,
+  phaseDurations,
   winningItem,
   winningTier,
   lastResult,
   isRecording,
   prefersReducedMotion,
   onSelect,
-  onShakeComplete,
-  onRevealComplete,
 }: GiftBoxDenseGridProps) {
   const { ref, width, height } = useElementSize<HTMLDivElement>(880, 420);
 
@@ -72,7 +70,10 @@ export function GiftBoxDenseGrid({
     () => boxes.find((box) => box.slotId === activeSlotId) ?? null,
     [activeSlotId, boxes]
   );
-  const boxSvgSize = Math.max(30, Math.min(82, Math.floor(Math.min(layout.tileWidth, layout.tileHeight) * 0.84)));
+  const boxSvgSize = Math.max(
+    30,
+    Math.min(82, Math.floor(Math.min(layout.tileWidth, layout.tileHeight) * 0.84))
+  );
   const isLegendaryWin = winningTier === "Legendary";
 
   return (
@@ -96,8 +97,10 @@ export function GiftBoxDenseGrid({
           }}
         >
           {boxes.map((box) => {
-            const isOpening = box.state === "opening";
-            const isOpen = isOpening || box.state === "opened";
+            const isOpen =
+              box.state === "opening" ||
+              box.state === "rising" ||
+              box.state === "opened";
             const isDimmed = phase !== "ready" && activeSlotId !== box.slotId;
             const prize = box.revealedItem;
 
@@ -126,19 +129,11 @@ export function GiftBoxDenseGrid({
                   boxState={box.state}
                   tier={winningTier}
                   sizePx={boxSvgSize}
+                  shakeDurationMs={phaseDurations.shakeMs}
+                  lidPopDurationMs={phaseDurations.lidPopMs}
+                  prizeRiseDurationMs={phaseDurations.prizeRiseMs}
                   prefersReducedMotion={prefersReducedMotion}
-                  onShakeComplete={() => onShakeComplete(box.slotId, round)}
                 />
-                {isOpening ? (
-                  <motion.span
-                    initial={prefersReducedMotion ? false : { scale: 0.7, opacity: 0.2 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={prefersReducedMotion ? { duration: 0.01 } : { duration: 0.34 }}
-                    onAnimationComplete={() => onRevealComplete(box.slotId, round)}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0"
-                  />
-                ) : null}
               </button>
             );
           })}

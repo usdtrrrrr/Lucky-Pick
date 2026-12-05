@@ -1,14 +1,18 @@
-// modes/weighted-draw/LotteryBlowerStage.tsx — Clear lottery drum with air jets, extraction tube, and winner presenter
+// modes/weighted-draw/LotteryBlowerStage.tsx — Clear lottery drum with air jets, slow-crawl extraction tube, and winner presenter
 "use client";
 
 import { motion } from "motion/react";
 import type { ArtDetailLevel, ModePickResult, PoolItem } from "@/types";
 import { LotteryBallArt } from "./LotteryBallArt";
 import { LotteryWinnerPresenter } from "./LotteryWinnerPresenter";
+import type { WeightedDrawPhase } from "./weighted-draw-pacing";
 
 interface LotteryBlowerStageProps {
   items: PoolItem[];
-  isRolling: boolean;
+  phase?: WeightedDrawPhase;
+  isRolling?: boolean;
+  tubeRiseMs?: number;
+  nameplateFlipMs?: number;
   previewLabel: string | null;
   lastResult: ModePickResult | null;
   detail: ArtDetailLevel;
@@ -32,7 +36,10 @@ const DRUM_BALL_COORDS = [
 
 export function LotteryBlowerStage({
   items,
-  isRolling,
+  phase = "ready",
+  isRolling = false,
+  tubeRiseMs = 3500,
+  nameplateFlipMs = 800,
   previewLabel,
   lastResult,
   detail,
@@ -40,17 +47,40 @@ export function LotteryBlowerStage({
 }: LotteryBlowerStageProps) {
   const sampleBalls = items.slice(0, DRUM_BALL_COORDS.length);
   const selectedItems = lastResult?.selectedItems ?? [];
-  const isMultiDraw = selectedItems.length > 1;
+  const isMultiDraw =
+    (phase === "nameplate-flip" || phase === "complete" || !isRolling) &&
+    selectedItems.length > 1;
+  const activeRolling =
+    isRolling ||
+    phase === "tumble" ||
+    phase === "tube-rise" ||
+    phase === "pre-flip-beat";
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4">
       <div className="flex w-full flex-col items-center justify-center gap-5 sm:flex-row sm:items-end">
         <div className="relative flex flex-col items-center">
-          <div className="relative z-0 -mb-2 flex h-12 w-10 items-end justify-center overflow-hidden rounded-t-full border-2 border-b-0 border-sky-300/70 bg-gradient-to-r from-sky-100/40 via-white/60 to-sky-100/40 dark:border-sky-400/40 dark:from-sky-950/30 dark:via-zinc-900/50 dark:to-sky-950/30">
-            {isRolling && !prefersReducedMotion ? (
+          <div className="relative z-0 -mb-2 flex h-24 w-11 items-end justify-center overflow-hidden rounded-t-full border-2 border-b-0 border-sky-300/70 bg-gradient-to-r from-sky-100/40 via-white/60 to-sky-100/40 dark:border-sky-400/40 dark:from-sky-950/30 dark:via-zinc-900/50 dark:to-sky-950/30">
+            {phase === "tube-rise" && !prefersReducedMotion ? (
               <motion.span
                 aria-hidden="true"
-                animate={{ y: [26, -34] }}
+                initial={{ y: 12, scale: 0.85 }}
+                animate={{ y: -68, scale: 1.05 }}
+                transition={{
+                  duration: Math.max(0.3, tubeRiseMs / 1000),
+                  ease: [0.08, 0.85, 0.2, 1],
+                }}
+                className="h-5 w-5 rounded-full border border-amber-200 bg-gradient-to-br from-amber-300 to-amber-500 shadow-sm"
+              />
+            ) : phase === "pre-flip-beat" && !prefersReducedMotion ? (
+              <span
+                aria-hidden="true"
+                className="mb-[68px] h-5 w-5 rounded-full border border-amber-200 bg-gradient-to-br from-amber-300 to-amber-500 shadow-md"
+              />
+            ) : phase === "tumble" && !prefersReducedMotion ? (
+              <motion.span
+                aria-hidden="true"
+                animate={{ y: [18, -32] }}
                 transition={{ duration: 0.45, repeat: Infinity, ease: "easeIn" }}
                 className="h-3.5 w-3.5 rounded-full bg-amber-400/80 shadow-xs"
               />
@@ -67,7 +97,7 @@ export function LotteryBlowerStage({
                 d="M66 155 Q58 110 72 64"
                 fill="none"
                 stroke="#38bdf8"
-                strokeOpacity={isRolling ? 0.55 : 0.22}
+                strokeOpacity={activeRolling ? 0.55 : 0.22}
                 strokeWidth="2.5"
                 strokeDasharray="5 5"
               />
@@ -75,7 +105,7 @@ export function LotteryBlowerStage({
                 d="M94 155 Q104 106 86 58"
                 fill="none"
                 stroke="#38bdf8"
-                strokeOpacity={isRolling ? 0.55 : 0.22}
+                strokeOpacity={activeRolling ? 0.55 : 0.22}
                 strokeWidth="2.5"
                 strokeDasharray="5 5"
               />
@@ -98,7 +128,7 @@ export function LotteryBlowerStage({
                   key={item.id}
                   style={{ left: `${coord.x}%`, top: `${coord.y}%` }}
                   animate={
-                    isRolling && !prefersReducedMotion
+                    activeRolling && !prefersReducedMotion
                       ? {
                           x: [0, driftX, -driftX * 0.8, 0],
                           y: [0, driftY, -driftY * 0.4, 0],
@@ -107,8 +137,12 @@ export function LotteryBlowerStage({
                       : { x: 0, y: 0, rotate: 0 }
                   }
                   transition={
-                    isRolling && !prefersReducedMotion
-                      ? { duration: 0.45 + (idx % 4) * 0.08, repeat: Infinity, ease: "easeInOut" }
+                    activeRolling && !prefersReducedMotion
+                      ? {
+                          duration: 0.45 + (idx % 4) * 0.08,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        }
                       : { duration: 0.25 }
                   }
                   className="absolute -translate-x-1/2 -translate-y-1/2"
@@ -126,14 +160,19 @@ export function LotteryBlowerStage({
 
           <div className="relative z-10 -mt-2 flex h-7 w-32 items-center justify-center rounded-b-xl border-2 border-zinc-500 bg-gradient-to-b from-zinc-700 to-zinc-900 shadow-md">
             <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-sky-300">
-              {isRolling ? "AIR JETS ON" : "LOTTO BLOWER"}
+              {phase === "tube-rise"
+                ? "EXTRACTING"
+                : activeRolling
+                  ? "AIR JETS ON"
+                  : "LOTTO BLOWER"}
             </span>
           </div>
         </div>
 
         <LotteryWinnerPresenter
           items={items}
-          isRolling={isRolling}
+          phase={phase}
+          nameplateFlipMs={nameplateFlipMs}
           previewLabel={previewLabel}
           lastResult={lastResult}
           prefersReducedMotion={prefersReducedMotion}

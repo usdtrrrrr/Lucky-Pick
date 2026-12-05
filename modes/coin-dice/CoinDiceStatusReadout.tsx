@@ -1,4 +1,4 @@
-// modes/coin-dice/CoinDiceStatusReadout.tsx — Unsupported count notice and animated flip/roll outcome readout
+// modes/coin-dice/CoinDiceStatusReadout.tsx — Unsupported count notice and animated toss/bounce/wobble outcome readout
 "use client";
 
 import { AlertCircle } from "lucide-react";
@@ -11,7 +11,7 @@ import {
   getCoinDiceWeight,
   type CoinDiceKind,
 } from "./coin-dice.logic";
-import type { CoinDicePhase } from "./useCoinDice";
+import type { CoinDicePhase } from "./coin-dice-pacing";
 
 export function CoinDiceUnsupportedNotice({
   poolName,
@@ -52,10 +52,23 @@ export function CoinDiceStatusReadout({
   winningItem,
   lastResult,
 }: CoinDiceStatusReadoutProps) {
+  const activeHeadline =
+    phase === "tumbling"
+      ? kind === "coin"
+        ? "Coin tumbling high..."
+        : "Die tumbling in air..."
+      : phase === "bouncing"
+        ? "Bouncing on felt..."
+        : phase === "wobbling"
+          ? "Long final wobble..."
+          : phase === "beat"
+            ? "Holding on edge..."
+            : null;
+
   return (
     <div className="min-h-[60px] text-center">
       <AnimatePresence mode="wait">
-        {phase === "tumbling" || phase === "wobbling" ? (
+        {activeHeadline ? (
           <motion.div
             key={`cd-${phase}`}
             initial={{ opacity: 0, y: 4 }}
@@ -65,11 +78,7 @@ export function CoinDiceStatusReadout({
             className="space-y-1"
           >
             <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              {phase === "wobbling"
-                ? "Final wobble settle"
-                : kind === "coin"
-                  ? "Coin spinning in 3D"
-                  : "Die tumbling in 3D"}
+              {activeHeadline}
             </p>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
               Weighted crypto draw decides the landing face

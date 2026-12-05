@@ -1,4 +1,4 @@
-// modes/plinko/plinko-playback.ts — Hook types and RAF physics playback runner for Plinko
+// modes/plinko/plinko-playback.ts — Hook types and paced RAF physics playback runner for Plinko
 import type { MutableRefObject } from "react";
 import type { TickToneOptions } from "@/lib/effects";
 import type { ModePickResult } from "@/types";
@@ -20,8 +20,12 @@ import {
   type PlinkoPegEffect,
   type PlinkoTrailPoint,
 } from "./plinko-effects";
+import {
+  samplePlinkoPlaybackAtElapsed,
+  type PlinkoPlaybackSchedule,
+} from "./plinko-pacing";
 
-export type PlinkoPhase = "ready" | "dropping" | "landed";
+export type PlinkoPhase = "ready" | "dropping" | "settling" | "landed";
 
 export interface UsePlinkoOptions extends ModeRendererProps {
   onTick?: (options?: TickToneOptions) => void;
@@ -42,12 +46,14 @@ export interface UsePlinkoResult {
   lastResult: ModePickResult | null;
   prefersReducedMotion: boolean;
   dropBall: () => void;
+  skipDrop: () => void;
 }
 
 const TRAIL_MAX_POINTS = 8;
 
 interface PlaybackCallbacks {
   plan: PlinkoDropPlan;
+  schedule: PlinkoPlaybackSchedule;
   runId: number;
   runIdRef: MutableRefObject<number>;
   rafRef: MutableRefObject<number | null>;
@@ -58,12 +64,12 @@ interface PlaybackCallbacks {
   setPegEffects: (effects: Record<string, PlinkoPegEffect>) => void;
   setBallSquash: (squash: PlinkoBallSquash | null) => void;
   setPhase: (phase: PlinkoPhase) => void;
-  setLastResult: (result: ModePickResult) => void;
-  onPickComplete: (result: ModePickResult) => Promise<void>;
+  onFinalize: (plan: PlinkoDropPlan) => void;
 }
 
 export function startPlinkoPlayback({
   plan,
+  schedule,
   runId,
   runIdRef,
   rafRef,
@@ -74,26 +80,23 @@ export function startPlinkoPlayback({
   setPegEffects,
   setBallSquash,
   setPhase,
-  setLastResult,
-  onPickComplete,
+  onFinalize,
 }: PlaybackCallbacks): void {
   const lastFrame = plan.frames[plan.frames.length - 1];
   if (!lastFrame) return;
 
-  const totalDuration = lastFrame.tMs;
   const trailBuffer: PlinkoTrailPoint[] = [];
   const activePegs = new Map<string, ActivePegEntry>();
   let squashEntry: ActiveSquashEntry | null = null;
-  let simTimeMs = 0;
-  let lastNow = performance.now();
+  const startedAt = performance.now();
   let processedFrame = 0;
 
   const step = (now: number) => {
     if (runIdRef.current !== runId) return;
 
-    const deltaMs = Math.min(50, Math.max(0, now - lastNow));
-    lastNow = now;
-    simTimeMs = Math.min(totalDuration, simTimeMs + deltaMs);
+    const realElapsedMs = Math.max(0, now - startedAt);
+    const sample = samplePlinkoPlaybackAtElapsed(schedule, realElapsedMs);
+    const simTimeMs = sample.simTimeMs;
 
     const exactIdx = simTimeMs / plan.frameStepMs;
     const idxA = Math.min(plan.frames.length - 1, Math.floor(exactIdx));
@@ -125,31 +128,30 @@ export function startPlinkoPlayback({
     }
     processedFrame = Math.max(processedFrame, idxA);
 
-    trailBuffer.push({ x, y });
-    if (trailBuffer.length > TRAIL_MAX_POINTS) trailBuffer.shift();
-    setTrail([...trailBuffer]);
+    if (sample.phaseName === "settle-hold") {
+      setPhase("settling");
+      setIsSlowLastBounce(false);
+      setTrail([]);
+    } else {
+      trailBuffer.push({ x, y });
+      if (trailBuffer.length > TRAIL_MAX_POINTS) trailBuffer.shift();
+      setTrail([...trailBuffer]);
+      setIsSlowLastBounce(sample.isSlowMotion);
+    }
+
     setBallPos({ x, y });
-    setIsSlowLastBounce(y > 0.8);
     setPegEffects(collectPegEffects(activePegs, simTimeMs));
 
     const evaluatedSquash = evaluateBallSquash(squashEntry, simTimeMs);
     squashEntry = evaluatedSquash.active;
     setBallSquash(evaluatedSquash.render);
 
-    if (simTimeMs < totalDuration) {
+    if (!sample.isComplete) {
       rafRef.current = window.requestAnimationFrame(step);
       return;
     }
 
-    rafRef.current = null;
-    setBallPos({ x: lastFrame.x, y: lastFrame.y });
-    setTrail([]);
-    setPegEffects({});
-    setBallSquash(null);
-    setIsSlowLastBounce(false);
-    setPhase("landed");
-    setLastResult(plan.result);
-    void onPickComplete(plan.result);
+    onFinalize(plan);
   };
 
   rafRef.current = window.requestAnimationFrame(step);

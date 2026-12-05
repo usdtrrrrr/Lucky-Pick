@@ -10,7 +10,7 @@ import {
   type GiftBoxSlot,
 } from "./gift-box.logic";
 import { GiftBoxTile } from "./GiftBoxTile";
-import type { GiftBoxPhase } from "./useGiftBox";
+import type { GiftBoxPhase, GiftBoxPhaseDurations } from "./useGiftBox";
 
 interface GiftBoxComfortableStageProps {
   boxes: GiftBoxSlot[];
@@ -19,15 +19,22 @@ interface GiftBoxComfortableStageProps {
   activeSlotId: string | null;
   probabilitiesByItemId: Record<string, number>;
   tiersByItemId: Record<string, GiftBoxRarityTier>;
+  phaseDurations: GiftBoxPhaseDurations;
   winningItem: PoolItem | null;
   winningTier: GiftBoxRarityTier | null;
   lastResult: ModePickResult | null;
   isRecording: boolean;
   prefersReducedMotion: boolean;
   onSelect: (slotId: string) => void;
-  onShakeComplete: (slotId: string, round: number) => void;
-  onRevealComplete: (slotId: string, round: number) => void;
 }
+
+const ACTIVE_STATUS_LABEL: Record<string, string> = {
+  shaking: "Shaking box...",
+  "pre-pop": "Latch strained...",
+  opening: "Popping lid & rays...",
+  rising: "Prize rising...",
+  beat: "Holding reveal beat...",
+};
 
 export function GiftBoxComfortableStage({
   boxes,
@@ -36,15 +43,16 @@ export function GiftBoxComfortableStage({
   activeSlotId,
   probabilitiesByItemId,
   tiersByItemId,
+  phaseDurations,
   winningItem,
   winningTier,
   lastResult,
   isRecording,
   prefersReducedMotion,
   onSelect,
-  onShakeComplete,
-  onRevealComplete,
 }: GiftBoxComfortableStageProps) {
+  const activeCopy = ACTIVE_STATUS_LABEL[phase] ?? null;
+
   return (
     <div className="flex flex-col gap-6 bg-transparent px-5 py-7">
       <motion.div
@@ -66,15 +74,13 @@ export function GiftBoxComfortableStage({
             <GiftBoxTile
               key={box.slotId}
               box={box}
-              round={round}
               tier={tier}
               oddsPercent={oddsPercent}
+              phaseDurations={phaseDurations}
               disabled={phase !== "ready" || isRecording}
               isDimmed={isDimmed}
               prefersReducedMotion={prefersReducedMotion}
               onSelect={onSelect}
-              onShakeComplete={onShakeComplete}
-              onRevealComplete={onRevealComplete}
             />
           );
         })}
@@ -82,9 +88,9 @@ export function GiftBoxComfortableStage({
 
       <div className="min-h-[60px] text-center">
         <AnimatePresence mode="wait">
-          {phase === "shaking" || phase === "opening" ? (
+          {activeCopy ? (
             <motion.div
-              key="gift-unboxing"
+              key={`gift-unboxing-${phase}`}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -92,7 +98,7 @@ export function GiftBoxComfortableStage({
               className="space-y-1"
             >
               <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                {phase === "shaking" ? "Shaking box" : "Opening lid"}
+                {activeCopy}
               </p>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Weighted crypto draw decides your prize

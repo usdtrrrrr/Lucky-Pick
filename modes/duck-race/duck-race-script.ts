@@ -71,14 +71,14 @@ export function createDuckRacePlan(
       ? opponents[(rivalIndex + 1) % opponents.length]
       : null;
 
-  const winnerTrack = [0, 0.132, 0.282, 0.495, 0.622, 0.768, 0.87, 0.948, 1];
+  const winnerTrack = [0, 0.132, 0.282, 0.495, 0.622, 0.768, 0.862, 0.908, 0.956, 1];
   const rivalFinish = 0.982 + clampUnit(rng(), 0, 0.999) * 0.008;
   const rivalTrack = [
-    0, 0.175, 0.322, 0.455, 0.654, 0.784, 0.858, 0.939, rivalFinish,
+    0, 0.175, 0.322, 0.455, 0.654, 0.784, 0.854, 0.902, 0.946, rivalFinish,
   ];
   const challengerFinish = 0.962 + clampUnit(rng(), 0, 0.999) * 0.012;
   const challengerTrack = [
-    0, 0.15, 0.342, 0.47, 0.612, 0.752, 0.842, 0.922, challengerFinish,
+    0, 0.15, 0.342, 0.47, 0.612, 0.752, 0.842, 0.892, 0.932, challengerFinish,
   ];
 
   const tracksByItemId: Record<string, number[]> = {

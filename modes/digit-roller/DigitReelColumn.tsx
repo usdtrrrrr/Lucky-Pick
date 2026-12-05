@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { DigitSlotPlan } from "./digit-roller.logic";
+import { computeSlotFlapStepTimesMs } from "./digit-roller-pacing";
 
 interface DigitReelColumnProps {
   slot: DigitSlotPlan | null;
   slotCount?: number;
   isLocked: boolean;
+  isLastSlot?: boolean;
   isSuspenseTarget: boolean;
   prefersReducedMotion: boolean;
   onFlapTick?: () => void;
@@ -38,6 +40,7 @@ export function DigitReelColumn({
   slot,
   slotCount = 2,
   isLocked,
+  isLastSlot = false,
   isSuspenseTarget,
   prefersReducedMotion,
   onFlapTick,
@@ -49,35 +52,36 @@ export function DigitReelColumn({
     onFlapTickRef.current = onFlapTick;
   }, [onFlapTick]);
 
-  // Advance split-flap step via interval callbacks only (never sync setState in effect)
+  // Schedule progressive split-flap step times (with crawl deceleration on the final digit)
   useEffect(() => {
     if (!slot || isLocked || prefersReducedMotion) {
       return;
     }
 
-    const finalIdx = slot.targetStripIndex;
-    if (finalIdx <= 0) {
+    const stepTimesMs = computeSlotFlapStepTimesMs(
+      slot.targetStripIndex,
+      slot.lockDelayMs,
+      slot.crawlStartMs,
+      isLastSlot
+    );
+    if (stepTimesMs.length === 0) {
       return;
     }
 
-    const totalMs = Math.max(260, slot.lockDelayMs - 30);
-    const intervalMs = Math.max(28, Math.floor(totalMs / finalIdx));
-    let current = 0;
-
-    const timer = setInterval(() => {
-      current += 1;
-      if (current >= finalIdx) {
-        setStepIndex(finalIdx);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    stepTimesMs.forEach((delayMs, idx) => {
+      const nextStep = idx + 1;
+      const timer = setTimeout(() => {
+        setStepIndex(nextStep);
         onFlapTickRef.current?.();
-        clearInterval(timer);
-        return;
-      }
-      setStepIndex(current);
-      onFlapTickRef.current?.();
-    }, intervalMs);
+      }, delayMs);
+      timers.push(timer);
+    });
 
-    return () => clearInterval(timer);
-  }, [slot, isLocked, prefersReducedMotion]);
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+    };
+  }, [isLastSlot, isLocked, prefersReducedMotion, slot]);
 
   const effectiveStep = !slot
     ? 0

@@ -1,10 +1,11 @@
+// modes/weighted-draw/WeightedDrawView.tsx — Weighted Draw (Lottery Blower) view with drama-scaled pacing and Skip support
 "use client";
 
 import { Dices, RotateCcw } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import { getArtDetailLevel } from "@/lib/art";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -22,10 +23,13 @@ export function WeightedDrawView({
   const prefersReducedMotion = Boolean(useReducedMotion());
   const { triggerCelebration } = useCelebration();
   const detail = getArtDetailLevel(densityTier);
+  const startedTimelineRef = useRef(false);
 
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
-      triggerCelebration();
+      const timelinePlayedWin = startedTimelineRef.current;
+      startedTimelineRef.current = false;
+      triggerCelebration({ playSound: !timelinePlayedWin });
       await onPickComplete(result);
     },
     [onPickComplete, triggerCelebration]
@@ -36,13 +40,16 @@ export function WeightedDrawView({
     maxDrawCount,
     clampedDrawCount,
     allowDuplicates,
+    phase,
     isRolling,
+    phaseDurations,
     previewLabel,
     lastResult,
     selectedIds,
     setDrawCount,
     setAllowDuplicates,
     handleRunDraw,
+    skipDraw,
   } = useWeightedDraw({
     pool,
     isRecording,
@@ -51,11 +58,30 @@ export function WeightedDrawView({
     onPickComplete: handlePickComplete,
   });
 
+  const { markSkipped } = useModePacingAudio("weighted-draw", isRolling, {
+    skipTickCues: false,
+    includeRevealWin: true,
+  });
+
+  useEffect(() => {
+    if (isRolling) {
+      startedTimelineRef.current = true;
+    }
+  }, [isRolling]);
+
+  const handleSkip = useCallback(() => {
+    startedTimelineRef.current = false;
+    markSkipped();
+    skipDraw();
+  }, [markSkipped, skipDraw]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ModeTopBarControls
         onPrimaryAction={handleRunDraw}
         primaryDisabled={pool.items.length === 0 || isRolling || isRecording}
+        isRunning={isRolling}
+        onSkip={handleSkip}
       >
         <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
           <span className="whitespace-nowrap">Draw</span>
@@ -101,18 +127,22 @@ export function WeightedDrawView({
             <Dices className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           <span>
-            {isRolling
-              ? "Drawing..."
-              : lastResult
-                ? "Draw again"
-                : "Run draw"}
+            {phase === "tube-rise"
+              ? "Rising..."
+              : isRolling
+                ? "Drawing..."
+                : lastResult
+                  ? "Draw again"
+                  : "Run draw"}
           </span>
         </button>
       </ModeTopBarControls>
 
       <WeightedDrawResultStage
         items={pool.items}
+        phase={phase}
         isRolling={isRolling}
+        phaseDurations={phaseDurations}
         previewLabel={previewLabel}
         lastResult={lastResult}
         detail={detail}

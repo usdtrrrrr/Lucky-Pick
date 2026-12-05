@@ -1,8 +1,9 @@
 // modes/PickTopBar.tsx — Slim ~48px Arcade /pick control bar with marquee strip, chunky dropdown, and buttons
 "use client";
 
-import { ChevronDown, Focus, History, List, Maximize2, RotateCcw } from "lucide-react";
+import { ChevronDown, FastForward, Focus, History, List, Maximize2, RotateCcw } from "lucide-react";
 import Link from "next/link";
+import { DramaSelector } from "@/components";
 import { Button, Chip } from "@/components/ui";
 import type { ModeId, Pool } from "@/types";
 import type { ModeModule } from "./mode-module.interface";
@@ -20,6 +21,7 @@ interface PickTopBarProps {
   isHistoryExpanded: boolean;
   canPresent: boolean;
   isFocusMode?: boolean;
+  isRunActive?: boolean;
   onActionSlotChange: (el: HTMLDivElement | null) => void;
   onSelectPool: (poolId: string) => void;
   onSelectMode: (modeId: ModeId) => void;
@@ -28,6 +30,7 @@ interface PickTopBarProps {
   onToggleHistory: () => void;
   onEnterPresent: () => void;
   onToggleFocus?: () => void;
+  onSkipRun?: () => void;
 }
 
 export function PickTopBar({
@@ -42,6 +45,7 @@ export function PickTopBar({
   isHistoryExpanded,
   canPresent,
   isFocusMode = false,
+  isRunActive = false,
   onActionSlotChange,
   onSelectPool,
   onSelectMode,
@@ -50,6 +54,7 @@ export function PickTopBar({
   onToggleHistory,
   onEnterPresent,
   onToggleFocus,
+  onSkipRun,
 }: PickTopBarProps) {
   return (
     <div
@@ -131,13 +136,27 @@ export function PickTopBar({
           ) : null}
         </div>
 
-        {/* Right Controls: Mode Action Slot, Pool, History, Focus, Present */}
+        {/* Right Controls: Drama, Mode Action Slot, Skip, Pool, History, Focus, Present */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <DramaSelector />
+
           {/* Mode's Primary Action slot with Big Red Arcade styling */}
           <div
             ref={onActionSlotChange}
             className="arcade-action-slot flex flex-wrap items-center gap-2 shrink-0"
           />
+
+          {isRunActive && onSkipRun ? (
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={onSkipRun}
+              title="Skip animation and show result (Space / Enter / Tap)"
+              icon={<FastForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            >
+              <span>Skip</span>
+            </Button>
+          ) : null}
 
           {/* Pool Drawer Toggle with gold item-count badge */}
           <Button

@@ -1,10 +1,18 @@
+import { DEFAULT_DRAMA_LEVEL, type DramaLevel } from "@/lib/pacing";
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
+import {
+  computeSlotPacingSchedule,
+  ensureNearMissBeforeWinner,
+  SLOT_MACHINE_MODE_ID,
+  type SlotPacingSchedule,
+} from "./slot-machine-pacing";
 
-export const SLOT_MACHINE_MODE_ID = "slot-machine";
+export { SLOT_MACHINE_MODE_ID };
+export type { SlotPacingSchedule };
 export const SLOT_REEL_COUNT = 3;
 export const SLOT_ROW_HEIGHT_PX = 64;
 export const SLOT_REEL_DURATIONS_SEC: readonly [number, number, number] = [
-  1.15, 1.75, 2.35,
+  1.6, 3.4, 8.0,
 ];
 
 export interface ReelPlan {
@@ -13,6 +21,7 @@ export interface ReelPlan {
   startIndex: number;
   targetIndex: number;
   landingItem: PoolItem;
+  startDelaySeconds: number;
   durationSeconds: number;
   rowHeightPx: number;
   startY: number;
@@ -22,6 +31,7 @@ export interface ReelPlan {
 export interface SlotSpinPlan {
   result: ModePickResult;
   reels: ReelPlan[];
+  schedule: SlotPacingSchedule;
 }
 
 export function getSlotItemWeight(item: PoolItem): number {
@@ -142,6 +152,7 @@ export function buildInitialReels(items: PoolItem[]): ReelPlan[] {
       startIndex: 1,
       targetIndex: 1,
       landingItem: strip[1],
+      startDelaySeconds: 0,
       durationSeconds: 0,
       rowHeightPx: SLOT_ROW_HEIGHT_PX,
       startY: 0,
@@ -185,19 +196,25 @@ export function createSlotSpinPlan(
   pool: Pool,
   previousReels: ReelPlan[] = [],
   reducedMotion = false,
+  dramaLevel: DramaLevel = DEFAULT_DRAMA_LEVEL,
   rng?: () => number
 ): SlotSpinPlan {
   const result = runSlotMachine(pool, undefined, rng);
   const winner = result.selectedItems[0];
-  const fillerCounts = [10, 16, 22];
+  const schedule = computeSlotPacingSchedule(dramaLevel, reducedMotion);
+  const fillerCounts = [14, 20, 32];
 
   const reels = Array.from({ length: SLOT_REEL_COUNT }, (_, reelIndex) => {
     const leadWindow = getLeadWindow(pool.items, reelIndex, previousReels[reelIndex]);
-    const filler = buildFillerSequence(
+    const rawFiller = buildFillerSequence(
       pool.items,
-      reducedMotion ? 2 : fillerCounts[reelIndex],
+      schedule.timeline.totalMs <= 0 ? 2 : fillerCounts[reelIndex],
       rng
     );
+    const filler =
+      reelIndex === 2
+        ? ensureNearMissBeforeWinner(rawFiller, pool.items, winner)
+        : rawFiller;
     const afterIndex =
       (pool.items.findIndex((item) => item.id === winner.id) + 1) % pool.items.length;
     const strip = [...leadWindow, ...filler, winner, pool.items[afterIndex]];
@@ -210,12 +227,13 @@ export function createSlotSpinPlan(
       startIndex,
       targetIndex,
       landingItem: winner,
-      durationSeconds: reducedMotion ? 0.01 : SLOT_REEL_DURATIONS_SEC[reelIndex],
+      startDelaySeconds: schedule.reelStartDelaySec,
+      durationSeconds: schedule.reelSpinDurationsSec[reelIndex],
       rowHeightPx: SLOT_ROW_HEIGHT_PX,
       startY: -(startIndex - 1) * SLOT_ROW_HEIGHT_PX,
       targetY: -(targetIndex - 1) * SLOT_ROW_HEIGHT_PX,
     };
   });
 
-  return { result, reels };
+  return { result, reels, schedule };
 }

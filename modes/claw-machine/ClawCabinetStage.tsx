@@ -16,6 +16,7 @@ interface ClawCabinetStageProps {
   phase: ClawPhase;
   clawXPercent: number;
   cableDropPx: number;
+  moveDurationSec: number;
   prongsOpen: boolean;
   grabbedItemId: string | null;
   winningItemId: string | null;
@@ -31,6 +32,7 @@ export function ClawCabinetStage({
   phase,
   clawXPercent,
   cableDropPx,
+  moveDurationSec,
   prongsOpen,
   grabbedItemId,
   winningItemId,
@@ -43,7 +45,15 @@ export function ClawCabinetStage({
   const isWobbling = phase === "wobbling" || phase === "slipped";
   const showGripBanner =
     Boolean(grabbedCapsule) &&
-    (phase === "wobbling" || phase === "carrying" || phase === "won");
+    (phase === "gripping" ||
+      phase === "lifting" ||
+      phase === "wobbling" ||
+      phase === "carrying" ||
+      phase === "releasing" ||
+      phase === "reveal-beat" ||
+      phase === "won");
+  const isDroppedIntoChute =
+    phase === "releasing" || phase === "reveal-beat" || phase === "won";
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-4 border-rose-700 bg-rose-600 shadow-lg dark:border-rose-500 dark:bg-rose-800">
@@ -97,7 +107,11 @@ export function ClawCabinetStage({
             className="pointer-events-none absolute top-6 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-emerald-500/60 bg-white/95 px-3 py-1 text-center shadow-md dark:border-emerald-400/50 dark:bg-zinc-950/95"
           >
             <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              {phase === "won" ? "Delivered prize" : "Gripping prize"}
+              {phase === "won"
+                ? "Delivered prize"
+                : isDroppedIntoChute
+                  ? "Dropping into chute"
+                  : "Gripping prize"}
             </p>
             <p className="max-w-[240px] truncate text-sm font-bold text-zinc-950 dark:text-zinc-50">
               {grabbedCapsule.item.label}
@@ -108,11 +122,12 @@ export function ClawCabinetStage({
         <ClawArmArt
           clawXPercent={clawXPercent}
           cableDropPx={cableDropPx}
+          moveDurationSec={moveDurationSec}
           prongsOpen={prongsOpen}
           isWobbling={isWobbling}
           prefersReducedMotion={prefersReducedMotion}
         >
-          {grabbedCapsule && phase !== "won" ? (
+          {grabbedCapsule && !isDroppedIntoChute ? (
             <ClawPlushToy
               seedId={grabbedCapsule.item.id}
               label={grabbedCapsule.item.label}
@@ -133,11 +148,11 @@ export function ClawCabinetStage({
           />
           <motion.div
             aria-hidden="true"
-            animate={{ rotateX: phase === "won" ? -52 : 0 }}
+            animate={{ rotateX: isDroppedIntoChute ? -52 : 0 }}
             transition={{ duration: 0.25 }}
             className="absolute inset-x-1 top-1 h-4 origin-top rounded-sm border border-zinc-500 bg-zinc-700/90"
           />
-          {phase === "won" && grabbedCapsule ? (
+          {isDroppedIntoChute && grabbedCapsule ? (
             <motion.div
               initial={prefersReducedMotion ? false : { y: -40, scale: 0.85 }}
               animate={{ y: 0, scale: 1 }}
@@ -161,7 +176,7 @@ export function ClawCabinetStage({
         {capsules.map((capsule) => {
           const isPickedFromFloor =
             grabbedItemId === capsule.item.id ||
-            (phase === "won" && winningItemId === capsule.item.id);
+            (isDroppedIntoChute && winningItemId === capsule.item.id);
           if (isPickedFromFloor) return null;
 
           const sizePx = Math.max(20, capsule.radiusPx * 2);

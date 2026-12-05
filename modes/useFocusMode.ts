@@ -12,6 +12,7 @@ import {
 interface UseFocusModeOptions {
   onTriggerPrimaryAction?: () => void;
   disabled?: boolean;
+  isRunActive?: boolean;
 }
 
 export interface UseFocusModeResult {
@@ -24,6 +25,7 @@ export interface UseFocusModeResult {
 export function useFocusMode({
   onTriggerPrimaryAction,
   disabled = false,
+  isRunActive = false,
 }: UseFocusModeOptions = {}): UseFocusModeResult {
   const isFocusMode = useSyncExternalStore(
     subscribeFocusMode,
@@ -73,9 +75,10 @@ export function useFocusMode({
         }
       }
 
-      // Space or Enter triggers primary action in Focus mode
+      // Space or Enter triggers primary action in Focus mode when idle
       if (
         isFocusMode &&
+        !isRunActive &&
         (event.key === " " || event.key === "Enter") &&
         !event.metaKey &&
         !event.ctrlKey &&
@@ -92,7 +95,7 @@ export function useFocusMode({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [disabled, exitFocus, isFocusMode, onTriggerPrimaryAction, toggleFocus]);
+  }, [disabled, exitFocus, isFocusMode, isRunActive, onTriggerPrimaryAction, toggleFocus]);
 
   return {
     isFocusMode,

@@ -2,7 +2,9 @@
 import type { ModePickResult, PoolItem } from "@/types";
 
 export const PLINKO_MODE_ID = "plinko";
-export const PLINKO_PEG_ROWS = 8;
+export const PLINKO_PEG_ROWS = 14;
+export const PLINKO_PEG_START_Y = 0.12;
+export const PLINKO_PEG_END_Y = 0.77;
 
 export const PLINKO_COLORS: readonly string[] = [
   "#10b981",
@@ -37,6 +39,8 @@ export interface PlinkoGeometry {
   dividerHalfW: number;
   pegRows: number;
   pegColsBase: number;
+  pegSpacingX: number;
+  oddMarginNorm: number;
   minSlotWidthWorld: number;
 }
 

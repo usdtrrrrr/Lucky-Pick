@@ -5,7 +5,7 @@ import { Disc3, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useState } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration, useElementSize } from "@/hooks";
+import { useCelebration, useElementSize, useModePacingAudio } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -47,6 +47,7 @@ export function SpinWheelView({
     isSpinning,
     lastResult,
     handleSpin,
+    skipSpin,
   } = useSpinWheel({
     pool,
     isRecording,
@@ -55,6 +56,15 @@ export function SpinWheelView({
     onPickComplete: handlePickComplete,
     onTick: handleWheelTick,
   });
+
+  const { markSkipped } = useModePacingAudio("spin-wheel", isSpinning, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipSpin();
+  }, [markSkipped, skipSpin]);
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const isDenseWheel = densityTier !== "comfortable";
@@ -67,6 +77,8 @@ export function SpinWheelView({
       <ModeTopBarControls
         onPrimaryAction={handleSpin}
         primaryDisabled={pool.items.length < 2 || isSpinning || isRecording}
+        isRunning={isSpinning}
+        onSkip={handleSkip}
       >
         <button
           type="button"

@@ -3,10 +3,14 @@
 
 import type { ArtDetailLevel, ModePickResult, PoolItem } from "@/types";
 import { LotteryBlowerStage } from "./LotteryBlowerStage";
+import type { WeightedDrawPhaseDurations } from "./useWeightedDraw";
+import type { WeightedDrawPhase } from "./weighted-draw-pacing";
 
 interface WeightedDrawResultStageProps {
   items: PoolItem[];
+  phase: WeightedDrawPhase;
   isRolling: boolean;
+  phaseDurations: WeightedDrawPhaseDurations;
   previewLabel: string | null;
   lastResult: ModePickResult | null;
   detail: ArtDetailLevel;
@@ -15,7 +19,9 @@ interface WeightedDrawResultStageProps {
 
 export function WeightedDrawResultStage({
   items,
+  phase,
   isRolling,
+  phaseDurations,
   previewLabel,
   lastResult,
   detail,
@@ -25,7 +31,10 @@ export function WeightedDrawResultStage({
     <div className="bg-transparent px-5 py-6">
       <LotteryBlowerStage
         items={items}
+        phase={phase}
         isRolling={isRolling}
+        tubeRiseMs={phaseDurations.tubeRiseMs}
+        nameplateFlipMs={phaseDurations.nameplateFlipMs}
         previewLabel={previewLabel}
         lastResult={lastResult}
         detail={detail}

@@ -1,18 +1,15 @@
-// modes/flip-card/FlipCardView.tsx — Flip Card mode view switching between comfortable deck and dense self-fitting grid
+// modes/flip-card/FlipCardView.tsx — Flip Card mode view with on-card reveal, clamped popout, ripple rest toggle, and Skip
 "use client";
 
-import { Shuffle } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Eye, EyeOff, Shuffle } from "lucide-react";
 import { useCallback } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
-import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
-import { getFlipCardWeight } from "./flip-card.logic";
+import { FlipCardComfortableStage } from "./FlipCardComfortableStage";
 import { FlipCardDenseGrid } from "./FlipCardDenseGrid";
 import { FlipCardOddsList } from "./FlipCardOddsList";
-import { FlipCardTile } from "./FlipCardTile";
 import { useFlipCard } from "./useFlipCard";
 
 export function FlipCardView({
@@ -39,10 +36,16 @@ export function FlipCardView({
     activeSlotId,
     lastResult,
     probabilitiesByItemId,
+    liftDurationMs,
+    turnDurationMs,
     prefersReducedMotion,
+    revealTheRest,
+    isWaving,
+    setGridColumns,
+    toggleRevealTheRest,
     handleSelectCard,
-    handleFlipAnimationComplete,
     handleReshuffle,
+    skipFlip,
   } = useFlipCard({
     pool,
     isRecording,
@@ -53,21 +56,45 @@ export function FlipCardView({
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const isDenseLayout = densityTier !== "comfortable";
+  const isBusy =
+    phase === "lifting" || phase === "edge-pause" || phase === "turning" || phase === "beat";
+  const { markSkipped } = useModePacingAudio("flip-card", isBusy, { skipTickCues: false });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipFlip();
+  }, [markSkipped, skipFlip]);
 
   return (
-    <div
-      className={
-        isDenseLayout ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"
-      }
-    >
+    <div className={isDenseLayout ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"}>
       <ModeTopBarControls
         onPrimaryAction={handleReshuffle}
-        primaryDisabled={pool.items.length < 2 || isRecording}
+        primaryDisabled={pool.items.length < 2 || isBusy || isRecording}
+        isRunning={isBusy || isWaving}
+        onSkip={handleSkip}
       >
         <button
           type="button"
+          onClick={toggleRevealTheRest}
+          aria-pressed={revealTheRest}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 whitespace-nowrap shrink-0 ${
+            revealTheRest
+              ? "border-amber-400/70 bg-amber-400/15 text-amber-900 dark:border-amber-500/60 dark:bg-amber-400/15 dark:text-amber-200"
+              : "border-zinc-300 bg-white/70 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-300"
+          }`}
+        >
+          {revealTheRest ? (
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          <span>Reveal the rest</span>
+        </button>
+
+        <button
+          type="button"
           onClick={handleReshuffle}
-          disabled={pool.items.length < 2 || isRecording}
+          disabled={pool.items.length < 2 || isBusy || isRecording}
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -81,118 +108,29 @@ export function FlipCardView({
           round={round}
           phase={phase}
           activeSlotId={activeSlotId}
+          liftDurationMs={liftDurationMs}
+          turnDurationMs={turnDurationMs}
           winningItem={winningItem}
-          lastResult={lastResult}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
+          onGridColumnsChange={setGridColumns}
           onSelect={handleSelectCard}
-          onFlipComplete={handleFlipAnimationComplete}
         />
       ) : (
-        <div className="flex flex-col gap-6 bg-transparent px-5 py-7">
-          <motion.div
-            key={`deck-round-${round}`}
-            initial={
-              prefersReducedMotion
-                ? false
-                : round > 0
-                  ? { opacity: 0.7, scale: 0.94, x: -8 }
-                  : { opacity: 0, y: 8 }
-            }
-            animate={
-              round > 0 && !prefersReducedMotion
-                ? { opacity: 1, scale: 1, x: [0, 8, -4, 0] }
-                : { opacity: 1, y: 0, scale: 1 }
-            }
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4"
-          >
-            {cards.map((slot) => {
-              const revealedOdds = slot.revealedItem
-                ? (probabilitiesByItemId[slot.revealedItem.id] ?? 0) * 100
-                : null;
-              const isDimmed =
-                phase !== "ready" && activeSlotId !== slot.slotId;
-
-              return (
-                <FlipCardTile
-                  key={slot.slotId}
-                  slot={slot}
-                  totalSlots={cards.length}
-                  oddsPercent={revealedOdds}
-                  disabled={phase !== "ready" || isRecording}
-                  isDimmed={isDimmed}
-                  prefersReducedMotion={prefersReducedMotion}
-                  onSelect={handleSelectCard}
-                  onFlipComplete={handleFlipAnimationComplete}
-                />
-              );
-            })}
-          </motion.div>
-
-          <div className="min-h-[60px] text-center">
-            <AnimatePresence mode="wait">
-              {phase === "flipping" ? (
-                <motion.div
-                  key="flipping-status"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.14 }}
-                  className="space-y-1"
-                >
-                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    Flipping card
-                  </p>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Drawing revealed item proportionally by weight
-                  </p>
-                </motion.div>
-              ) : winningItem && lastResult ? (
-                <motion.div
-                  key={lastResult.executedAt}
-                  initial={{ opacity: 0, scale: 0.96, y: 6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-1"
-                >
-                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    Card revealed
-                  </p>
-                  <p className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                    {winningItem.label}
-                  </p>
-                  <p className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                    Weight {formatWeight(getFlipCardWeight(winningItem))} ·{" "}
-                    {(
-                      (lastResult.probabilitiesByItemId[winningItem.id] ?? 0) *
-                      100
-                    ).toFixed(1)}
-                    % base odds
-                  </p>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="deck-ready"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.14 }}
-                  className="space-y-1"
-                >
-                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                    Choose a face-down card
-                  </p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Deck is shuffled cryptographically. Tapping a card runs a
-                    weighted draw and saves the result to pick history.
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
+        <FlipCardComfortableStage
+          cards={cards}
+          round={round}
+          phase={phase}
+          activeSlotId={activeSlotId}
+          probabilitiesByItemId={probabilitiesByItemId}
+          liftDurationMs={liftDurationMs}
+          turnDurationMs={turnDurationMs}
+          isBusy={isBusy}
+          isRecording={isRecording}
+          prefersReducedMotion={prefersReducedMotion}
+          onGridColumnsChange={setGridColumns}
+          onSelect={handleSelectCard}
+        />
       )}
 
       <FlipCardOddsList

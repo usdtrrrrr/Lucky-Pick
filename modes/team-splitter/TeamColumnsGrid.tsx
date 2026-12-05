@@ -6,7 +6,7 @@ import { getArtDetailLevel } from "@/lib/art";
 import type { DensityTier } from "@/types";
 import type { TeamBucket } from "./team-splitter.logic";
 import { TeamMascotCrest } from "./TeamMascotCrest";
-import type { TeamSplitPhase } from "./useTeamSplitter";
+import type { TeamSplitPhase } from "./team-splitter-pacing";
 
 interface TeamColumnsGridProps {
   teams: TeamBucket[];
@@ -26,7 +26,11 @@ export function TeamColumnsGrid({
   prefersReducedMotion,
 }: TeamColumnsGridProps) {
   const isComplete = phase === "complete";
-  const isDealing = phase === "dealing" || phase === "suspense";
+  const isDealing =
+    phase === "dealing" ||
+    phase === "suspense" ||
+    phase === "final-cards" ||
+    phase === "beat";
   const detail = getArtDetailLevel(densityTier);
   const isDenseChips = detail === "simple";
   const remainingDeck = Math.max(0, totalCards - dealtCount);

@@ -3,7 +3,9 @@ import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
 import {
   PLINKO_COLORS,
   PLINKO_MODE_ID,
+  PLINKO_PEG_END_Y,
   PLINKO_PEG_ROWS,
+  PLINKO_PEG_START_Y,
   type PlinkoDropPlan,
   type PlinkoGeometry,
   type PlinkoImpact,
@@ -133,23 +135,47 @@ export function computePlinkoGeometry(
 
   const clampVal = (v: number, lo: number, hi: number) =>
     Math.min(Math.max(v, lo), hi);
-  const dividerHalfW = clampVal(minSlotWidthWorld * 0.05, 0.25, 1.5);
-  const clearSlotWidth = Math.max(2.4, minSlotWidthWorld - dividerHalfW * 2);
+  const pegRows = Math.max(14, count > 24 ? 16 : PLINKO_PEG_ROWS);
+  const worldH = (worldW * 400) / 640;
+  const rowStepY = ((PLINKO_PEG_END_Y - PLINKO_PEG_START_Y) * worldH) / (pegRows - 1);
+  const maxSafeSumR = rowStepY / 1.68;
+
+  const dividerHalfW = clampVal(minSlotWidthWorld * 0.045, 0.25, 1.5);
+  const clearSlotWidth = Math.max(2.2, minSlotWidthWorld - dividerHalfW * 2);
   const fitRadius = clearSlotWidth * 0.36;
-  const countScaledRadius = clampVal(9.4 - Math.max(0, count - 10) * 0.11, 3.2, 9);
-  const ballRadius = clampVal(Math.min(countScaledRadius, fitRadius), 1.4, 9);
-  const pegRadius = clampVal(ballRadius * 0.5, 1.3, 4.5);
-  const pegRows = count > 24 ? 9 : PLINKO_PEG_ROWS;
-  const minGap = ballRadius * 2 + pegRadius * 2 + Math.max(4.5, ballRadius * 1.15);
-  const maxSafeCols = Math.max(6, Math.floor((worldW * 0.92) / minGap) + 1);
-  const desiredCols = clampVal(Math.round(8 + Math.sqrt(count) * 1.4), 9, 18);
+  const countScaledRadius = clampVal(7.6 - Math.max(0, count - 6) * 0.085, 2.8, 7.6);
+  let ballRadius = clampVal(Math.min(countScaledRadius, fitRadius), 1.4, 7.6);
+  let pegRadius = clampVal(ballRadius * 0.58, 2.1, 4.1);
+
+  if (ballRadius + pegRadius > maxSafeSumR) {
+    const scale = maxSafeSumR / (ballRadius + pegRadius);
+    ballRadius = Math.max(1.4, ballRadius * scale);
+    pegRadius = Math.max(1.8, maxSafeSumR - ballRadius);
+  }
+
+  const sumR = ballRadius + pegRadius;
+  const oddMarginPx = clampVal(ballRadius * 2.15 + pegRadius + 3, 14, 36);
+  const usableW = Math.max(120, worldW - oddMarginPx * 2);
+  // Target spacingX ~ sumR / 0.34 so sumR > spacingX / 4 (0.25) and 2*sumR < spacingX (no wedging).
+  const targetSpacingX = sumR / 0.34;
+  const maxSafeCols = Math.max(10, Math.floor(usableW / (sumR * 2.35)));
+  const minCorridorFreeCols = Math.max(10, Math.ceil(usableW / (sumR * 3.85)));
+  const desiredCols = Math.ceil(usableW / targetSpacingX);
+  const pegColsBase = clampVal(
+    desiredCols,
+    Math.min(minCorridorFreeCols, maxSafeCols),
+    Math.min(58, maxSafeCols)
+  );
+  const pegSpacingX = usableW / pegColsBase;
 
   return {
     ballRadius,
     pegRadius,
     dividerHalfW,
     pegRows,
-    pegColsBase: Math.min(desiredCols, maxSafeCols),
+    pegColsBase,
+    pegSpacingX,
+    oddMarginNorm: oddMarginPx / worldW,
     minSlotWidthWorld,
   };
 }

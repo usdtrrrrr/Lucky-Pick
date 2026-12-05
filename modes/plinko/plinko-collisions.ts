@@ -89,13 +89,16 @@ export function resolveWallsAndDividers(
     }
   }
 
+  const minSep = ballRadius + dividerHalfW;
+  if (state.y + minSep < slotTopY) return;
+
   for (const divX of dividerXs) {
+    if (Math.abs(state.x - divX) >= minSep + 0.5) continue;
     const capHit = resolveCircleHit(
       state, ballRadius, divX, slotTopY, dividerHalfW,
       WALL_RESTITUTION, "divider", null, impacts, rng
     );
     if (!capHit && state.y > slotTopY) {
-      const minSep = ballRadius + dividerHalfW;
       const dxDiv = state.x - divX;
       if (Math.abs(dxDiv) < minSep) {
         const sign = dxDiv >= 0 ? 1 : -1;

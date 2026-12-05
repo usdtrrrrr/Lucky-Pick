@@ -100,6 +100,11 @@ export function PlinkoBoard({
               <stop offset="70%" stopColor="#fef08a" stopOpacity="0.22" />
               <stop offset="100%" stopColor="#fef08a" stopOpacity="0.38" />
             </linearGradient>
+            <radialGradient id="plinko-brass-peg" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#fef3c7" />
+              <stop offset="45%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#92400e" />
+            </radialGradient>
           </defs>
 
           <rect x="0" y="0" width={PLINKO_WORLD_W} height={PLINKO_WORLD_H} fill="url(#plinko-wood-bg)" />
@@ -124,13 +129,15 @@ export function PlinkoBoard({
             fillOpacity="0.82"
           />
 
-          <circle
-            cx={PLINKO_WORLD_W / 2}
-            cy={18}
-            r={Math.max(6, ballR + 2.2)}
-            fill="#18181b"
+          <line
+            x1={32}
+            y1={18}
+            x2={PLINKO_WORLD_W - 32}
+            y2={18}
             stroke="#fbbf24"
-            strokeWidth="1.8"
+            strokeOpacity="0.28"
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
           />
 
           {wonSlot ? (
@@ -168,11 +175,21 @@ export function PlinkoBoard({
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={effect ? pegR + flashOpacity * (pegR * 0.45) : pegR}
-                  fill={effect ? "#34d399" : "#f59e0b"}
+                  r={pegR}
+                  fill={effect ? "#34d399" : "url(#plinko-brass-peg)"}
                   stroke="#451a03"
-                  strokeWidth="0.7"
+                  strokeWidth="0.6"
                 />
+                {!effect ? (
+                  <circle
+                    cx={cx - pegR * 0.28}
+                    cy={cy - pegR * 0.28}
+                    r={Math.max(0.55, pegR * 0.28)}
+                    fill="#fffbeb"
+                    fillOpacity="0.88"
+                    className="pointer-events-none"
+                  />
+                ) : null}
               </g>
             );
           })}

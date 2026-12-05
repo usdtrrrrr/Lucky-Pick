@@ -1,9 +1,10 @@
+// modes/coin-dice/CoinDiceView.tsx — Coin / Dice mode view with drama-scaled toss/bounce/wobble pacing and Skip support
 "use client";
 
 import { Dices, RotateCcw } from "lucide-react";
 import { useCallback } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { Coin3D } from "./Coin3D";
@@ -41,11 +42,13 @@ export function CoinDiceView({
     rotateX,
     rotateY,
     rotateZ,
+    phaseDurations,
     winningFaceIndex,
     probabilitiesByItemId,
     lastResult,
     prefersReducedMotion,
     toss,
+    skipToss,
   } = useCoinDice({
     pool,
     isRecording,
@@ -56,13 +59,44 @@ export function CoinDiceView({
   });
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
-  const isBusy = phase === "tumbling" || phase === "wobbling" || isRecording;
+  const isAnimating =
+    phase === "tumbling" ||
+    phase === "bouncing" ||
+    phase === "wobbling" ||
+    phase === "beat";
+  const { markSkipped } = useModePacingAudio("coin-dice", isAnimating, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipToss();
+  }, [markSkipped, skipToss]);
+
+  const isBusy = isAnimating || isRecording;
+
+  const buttonLabel =
+    phase === "tumbling"
+      ? "Tossing..."
+      : phase === "bouncing"
+        ? "Bouncing..."
+        : phase === "wobbling" || phase === "beat"
+          ? "Settling..."
+          : lastResult
+            ? kind === "coin"
+              ? "Flip again"
+              : "Roll again"
+            : kind === "coin"
+              ? "Flip coin"
+              : "Roll die";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ModeTopBarControls
         onPrimaryAction={toss}
         primaryDisabled={!isSupported || isBusy}
+        isRunning={isAnimating}
+        onSkip={handleSkip}
       >
         <button
           type="button"
@@ -75,19 +109,7 @@ export function CoinDiceView({
           ) : (
             <Dices className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          <span>
-            {phase === "tumbling"
-              ? "Tumbling..."
-              : phase === "wobbling"
-                ? "Settling..."
-                : lastResult
-                  ? kind === "coin"
-                    ? "Flip again"
-                    : "Roll again"
-                  : kind === "coin"
-                    ? "Flip coin"
-                    : "Roll die"}
-          </span>
+          <span>{buttonLabel}</span>
         </button>
       </ModeTopBarControls>
 
@@ -100,6 +122,7 @@ export function CoinDiceView({
         <div className="flex flex-col items-center gap-5 bg-transparent px-5 py-6">
           <CoinDiceFeltTable
             phase={phase}
+            phaseDurations={phaseDurations}
             prefersReducedMotion={prefersReducedMotion}
           >
             {kind === "coin" ? (
@@ -109,6 +132,7 @@ export function CoinDiceView({
                 rotateY={rotateY}
                 rotateZ={rotateZ}
                 phase={phase}
+                phaseDurations={phaseDurations}
                 winningFaceIndex={winningFaceIndex}
                 prefersReducedMotion={prefersReducedMotion}
               />
@@ -119,6 +143,7 @@ export function CoinDiceView({
                 rotateY={rotateY}
                 rotateZ={rotateZ}
                 phase={phase}
+                phaseDurations={phaseDurations}
                 winningFaceIndex={winningFaceIndex}
                 prefersReducedMotion={prefersReducedMotion}
               />

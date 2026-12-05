@@ -2,10 +2,10 @@
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
 
 export const DUCK_RACE_MODE_ID = "duck-race";
-export const SLOW_MOTION_START_PROGRESS = 0.8;
+export const SLOW_MOTION_START_PROGRESS = 0.9;
 
 export const RACE_CHECKPOINTS: readonly number[] = [
-  0, 0.14, 0.28, 0.44, 0.6, 0.74, 0.84, 0.93, 1,
+  0, 0.14, 0.28, 0.44, 0.6, 0.74, 0.84, 0.9, 0.95, 1,
 ];
 
 export const DUCK_COLORS: readonly string[] = [

@@ -1,8 +1,8 @@
-// modes/hot-potato/useHotPotato.ts — Client state and accelerating pass timer for Hot Potato
+// modes/hot-potato/useHotPotato.ts — Drama-paced Hot Potato hook with hidden fuse and instant Skip
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDramaLevel } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
@@ -31,9 +31,8 @@ export interface UseHotPotatoResult {
   lastResult: ModePickResult | null;
   prefersReducedMotion: boolean;
   startRound: () => void;
+  skipRound: () => void;
 }
-
-const EXPLOSION_HOLD_MS = 720;
 
 export function useHotPotato({
   pool,
@@ -42,21 +41,24 @@ export function useHotPotato({
   onPickComplete,
   onTick,
 }: UseHotPotatoOptions): UseHotPotatoResult {
-  const prefersReducedMotion = Boolean(useReducedMotion());
+  const { dramaLevel, prefersReducedMotion } = useDramaLevel();
   const [phase, setPhase] = useState<HotPotatoPhase>("ready");
   const [activePlan, setActivePlan] = useState<HotPotatoPlan | null>(null);
   const [activeSeatIndex, setActiveSeatIndex] = useState<number | null>(null);
-  const [fuseRemaining, setFuseRemaining] = useState(1);
+  const [fuseRemaining, setFuseRemaining] = useState(0.75);
   const [passCount, setPassCount] = useState(0);
   const [lastResult, setLastResult] = useState<ModePickResult | null>(null);
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runIdRef = useRef(0);
+  const activePlanRef = useRef<HotPotatoPlan | null>(null);
   const onTickRef = useRef(onTick);
+  const onPickCompleteRef = useRef(onPickComplete);
 
   useEffect(() => {
     onTickRef.current = onTick;
-  }, [onTick]);
+    onPickCompleteRef.current = onPickComplete;
+  }, [onPickComplete, onTick]);
 
   const clearTimer = useCallback(() => {
     if (timeoutRef.current !== null) {
@@ -68,6 +70,7 @@ export function useHotPotato({
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
+      activePlanRef.current = null;
       clearTimer();
     };
   }, [clearTimer]);
@@ -81,6 +84,26 @@ export function useHotPotato({
     () => buildHotPotatoSeats(pool.items),
     [pool.items]
   );
+
+  const finalizeRound = useCallback(
+    (plan: HotPotatoPlan) => {
+      runIdRef.current += 1;
+      clearTimer();
+      activePlanRef.current = null;
+      setActiveSeatIndex(plan.targetSeatIndex);
+      setFuseRemaining(0);
+      setPassCount(plan.passes.length);
+      setPhase("exploded");
+      setLastResult(plan.result);
+      void onPickCompleteRef.current(plan.result);
+    },
+    [clearTimer]
+  );
+
+  const skipRound = useCallback(() => {
+    const plan = activePlanRef.current;
+    if (plan) finalizeRound(plan);
+  }, [finalizeRound]);
 
   const startRound = useCallback(() => {
     if (
@@ -96,17 +119,18 @@ export function useHotPotato({
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
 
-    const plan = createHotPotatoPlan(pool);
+    const plan = createHotPotatoPlan(
+      pool,
+      undefined,
+      dramaLevel,
+      prefersReducedMotion
+    );
+    activePlanRef.current = plan;
     setActivePlan(plan);
     setLastResult(null);
 
-    if (prefersReducedMotion) {
-      setActiveSeatIndex(plan.targetSeatIndex);
-      setFuseRemaining(0);
-      setPassCount(plan.passes.length);
-      setPhase("exploded");
-      setLastResult(plan.result);
-      void onPickComplete(plan.result);
+    if (plan.totalDurationMs <= 0 || plan.passes.length === 0) {
+      finalizeRound(plan);
       return;
     }
 
@@ -127,20 +151,27 @@ export function useHotPotato({
         return;
       }
 
+      // Hold bomb on caught victim for preExplosionHoldMs, then silent explosionBeatMs before modal
       timeoutRef.current = setTimeout(() => {
         if (runIdRef.current !== runId) return;
         setPhase("exploding");
         timeoutRef.current = setTimeout(() => {
           if (runIdRef.current !== runId) return;
-          setPhase("exploded");
-          setLastResult(plan.result);
-          void onPickComplete(plan.result);
-        }, EXPLOSION_HOLD_MS);
-      }, 220);
+          finalizeRound(plan);
+        }, plan.explosionBeatMs);
+      }, plan.preExplosionHoldMs);
     };
 
     advanceStep();
-  }, [clearTimer, isRecording, onPickComplete, phase, pool, prefersReducedMotion]);
+  }, [
+    clearTimer,
+    dramaLevel,
+    finalizeRound,
+    isRecording,
+    phase,
+    pool,
+    prefersReducedMotion,
+  ]);
 
   useAutoRunTrigger(autoRunToken, startRound);
 
@@ -157,5 +188,6 @@ export function useHotPotato({
     lastResult,
     prefersReducedMotion,
     startRound,
+    skipRound,
   };
 }

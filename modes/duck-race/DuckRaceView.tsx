@@ -3,7 +3,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { DuckDenseTrack } from "./DuckDenseTrack";
@@ -48,6 +48,7 @@ export function DuckRaceView({
     leadChangesCount,
     prefersReducedMotion,
     startRace,
+    skipRace,
   } = useDuckRace({
     pool,
     isRecording,
@@ -88,11 +89,21 @@ export function DuckRaceView({
   }, [rankings]);
 
   const winningItemId = lastResult?.selectedItems[0]?.id ?? null;
-  const isBusy =
+  const isActiveRun =
     phase === "countdown" ||
     phase === "racing" ||
     phase === "photo-finish" ||
-    isRecording;
+    phase === "reveal-beat";
+  const { markSkipped } = useModePacingAudio("duck-race", isActiveRun, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipRace();
+  }, [markSkipped, skipRace]);
+
+  const isBusy = isActiveRun || isRecording;
 
   return (
     <div
@@ -106,8 +117,10 @@ export function DuckRaceView({
         countdown={countdown}
         isSlowMotion={isSlowMotion}
         isBusy={isBusy}
+        isRunning={isActiveRun && !isRecording}
         lastResult={lastResult}
         onStartRace={startRace}
+        onSkip={handleSkip}
       />
 
       <div
@@ -148,10 +161,10 @@ export function DuckRaceView({
           <div className="relative" ref={lanesContainerRef}>
             <motion.div
               animate={{
-                scale: isPhotoFinish && !prefersReducedMotion ? 1.02 : 1,
+                scale: isPhotoFinish && !prefersReducedMotion ? 1.035 : 1,
               }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-2 will-change-transform"
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-2 will-change-transform origin-right"
             >
               {lanes.map((lane) => (
                 <DuckTrackLane
@@ -181,8 +194,14 @@ export function DuckRaceView({
                   transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                   className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-zinc-950/20 backdrop-blur-[1px]"
                 >
-                  <span className="flex h-20 w-20 items-center justify-center rounded-full border border-zinc-200 bg-white font-mono text-4xl font-semibold tabular-nums text-zinc-950 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50">
-                    {countdown}
+                  <span
+                    className={`flex h-20 w-20 items-center justify-center rounded-full border font-mono font-bold tabular-nums shadow-sm ${
+                      countdown === "GO"
+                        ? "border-emerald-400 bg-emerald-500 text-2xl tracking-wider text-zinc-950"
+                        : "border-zinc-200 bg-white text-4xl text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                    }`}
+                  >
+                    {countdown === "GO" ? "GO!" : countdown}
                   </span>
                 </motion.div>
               ) : null}

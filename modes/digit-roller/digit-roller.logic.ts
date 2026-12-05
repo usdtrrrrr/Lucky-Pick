@@ -1,4 +1,6 @@
+import { DEFAULT_DRAMA_LEVEL, type DramaLevel } from "@/lib/pacing";
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
+import { computeDigitLockSchedule } from "./digit-roller-pacing";
 
 export const DIGIT_ROLLER_MODE_ID = "digit-roller";
 export const DIGIT_ROLLER_FIRST_LOCK_MS = 620;
@@ -12,6 +14,7 @@ export interface DigitSlotPlan {
   stripChars: string[];
   targetStripIndex: number;
   lockDelayMs: number;
+  crawlStartMs: number;
 }
 
 export interface DigitRollPlan {
@@ -131,23 +134,21 @@ function buildStripForChar(targetChar: string, slotIndex: number): string[] {
   return strip;
 }
 
-export function buildDigitSlots(label: string): DigitSlotPlan[] {
+export function buildDigitSlots(
+  label: string,
+  dramaLevel: DramaLevel = DEFAULT_DRAMA_LEVEL,
+  reducedMotion = false
+): DigitSlotPlan[] {
   const chars = Array.from(label);
-  const count = chars.length;
+  const schedule = computeDigitLockSchedule(
+    chars.length,
+    dramaLevel,
+    reducedMotion
+  );
 
   return chars.map((targetChar, slotIndex) => {
     const stripChars = buildStripForChar(targetChar, slotIndex);
-    let lockDelayMs: number;
-    if (count === 1) {
-      lockDelayMs = DIGIT_ROLLER_FIRST_LOCK_MS + 320;
-    } else if (slotIndex === count - 1) {
-      const previousDelay =
-        DIGIT_ROLLER_FIRST_LOCK_MS + (count - 2) * DIGIT_ROLLER_STEP_MS;
-      lockDelayMs = previousDelay + DIGIT_ROLLER_FINAL_PAUSE_MS;
-    } else {
-      lockDelayMs =
-        DIGIT_ROLLER_FIRST_LOCK_MS + slotIndex * DIGIT_ROLLER_STEP_MS;
-    }
+    const lockDelayMs = schedule.lockDelaysMs[slotIndex] ?? 0;
 
     return {
       slotIndex,
@@ -156,6 +157,7 @@ export function buildDigitSlots(label: string): DigitSlotPlan[] {
       stripChars,
       targetStripIndex: stripChars.length - 1,
       lockDelayMs,
+      crawlStartMs: schedule.finalCrawlStartMs,
     };
   });
 }
@@ -163,13 +165,19 @@ export function buildDigitSlots(label: string): DigitSlotPlan[] {
 export function createDigitRollPlan(
   pool: Pool,
   eligibleItems: PoolItem[] = pool.items,
-  rng: () => number = secureRandomUnit
+  rng: () => number = secureRandomUnit,
+  dramaLevel: DramaLevel = DEFAULT_DRAMA_LEVEL,
+  reducedMotion = false
 ): DigitRollPlan {
   const result = runDigitRollerFromItems(pool, eligibleItems, rng);
   const label = result.selectedItems[0]?.label ?? "";
-  const slots = buildDigitSlots(label);
-  const totalDurationMs =
-    slots.length > 0 ? slots[slots.length - 1].lockDelayMs : 0;
+  const slots = buildDigitSlots(label, dramaLevel, reducedMotion);
+  const schedule = computeDigitLockSchedule(
+    slots.length,
+    dramaLevel,
+    reducedMotion
+  );
+  const totalDurationMs = slots.length > 0 ? schedule.revealAtMs : 0;
 
   return {
     result,

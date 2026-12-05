@@ -1,9 +1,9 @@
-// modes/digit-roller/digit-roller-timeline.ts — Split-flap lock timer and periodic tick scheduler
+// modes/digit-roller/digit-roller-timeline.ts — Split-flap lock timer, reveal beat hold, and periodic tick scheduler
 import type { MutableRefObject } from "react";
 import type { ModePickResult } from "@/types";
 import type { DigitRollPlan } from "./digit-roller.logic";
 
-export type DigitRollerPhase = "ready" | "rolling" | "suspense" | "settled";
+export type DigitRollerPhase = "ready" | "rolling" | "suspense" | "beat" | "settled";
 
 interface ScheduleDigitRollOptions {
   plan: DigitRollPlan;
@@ -47,6 +47,14 @@ export function scheduleDigitRollTimeline({
   }
 
   const lastIndex = plan.slots.length - 1;
+  const finalize = () => {
+    if (runIdRef.current !== runId) return;
+    setPhase("settled");
+    setLastResult(plan.result);
+    if (winner) recordDrawnId(winner.id);
+    void onPickComplete(plan.result);
+  };
+
   plan.slots.forEach((slot, index) => {
     const timer = setTimeout(() => {
       timersRef.current.delete(timer);
@@ -68,13 +76,23 @@ export function scheduleDigitRollTimeline({
           clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
-        setPhase("settled");
-        setLastResult(plan.result);
-        if (winner) recordDrawnId(winner.id);
-        void onPickComplete(plan.result);
+        if (plan.totalDurationMs > slot.lockDelayMs) {
+          setPhase("beat");
+        } else {
+          finalize();
+        }
       }
     }, slot.lockDelayMs);
 
     timersRef.current.add(timer);
   });
+
+  const lastLockDelayMs = plan.slots[lastIndex]?.lockDelayMs ?? 0;
+  if (plan.totalDurationMs > lastLockDelayMs) {
+    const revealTimer = setTimeout(() => {
+      timersRef.current.delete(revealTimer);
+      finalize();
+    }, plan.totalDurationMs);
+    timersRef.current.add(revealTimer);
+  }
 }

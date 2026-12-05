@@ -1,10 +1,10 @@
-// modes/gift-box/GiftBoxView.tsx — Gift Box mode view switching between comfortable boxes and dense self-fitting grid
+// modes/gift-box/GiftBoxView.tsx — Gift Box mode view with drama-scaled unboxing pacing and Skip support
 "use client";
 
 import { RotateCcw } from "lucide-react";
 import { useCallback } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { GiftBoxComfortableStage } from "./GiftBoxComfortableStage";
@@ -37,11 +37,11 @@ export function GiftBoxView({
     lastResult,
     probabilitiesByItemId,
     tiersByItemId,
+    phaseDurations,
     prefersReducedMotion,
     handleSelectBox,
-    handleShakeComplete,
-    handleRevealComplete,
     handleResetBoxes,
+    skipOpen,
   } = useGiftBox({
     pool,
     isRecording,
@@ -55,6 +55,20 @@ export function GiftBoxView({
     ? (tiersByItemId[winningItem.id] ?? null)
     : null;
   const isDenseLayout = densityTier !== "comfortable";
+  const isBusy =
+    phase === "shaking" ||
+    phase === "pre-pop" ||
+    phase === "opening" ||
+    phase === "rising" ||
+    phase === "beat";
+  const { markSkipped } = useModePacingAudio("gift-box", isBusy, {
+    skipTickCues: false,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipOpen();
+  }, [markSkipped, skipOpen]);
 
   return (
     <div
@@ -64,22 +78,14 @@ export function GiftBoxView({
     >
       <ModeTopBarControls
         onPrimaryAction={handleResetBoxes}
-        primaryDisabled={
-          pool.items.length < 2 ||
-          phase === "shaking" ||
-          phase === "opening" ||
-          isRecording
-        }
+        primaryDisabled={pool.items.length < 2 || isBusy || isRecording}
+        isRunning={isBusy}
+        onSkip={handleSkip}
       >
         <button
           type="button"
           onClick={handleResetBoxes}
-          disabled={
-            pool.items.length < 2 ||
-            phase === "shaking" ||
-            phase === "opening" ||
-            isRecording
-          }
+          disabled={pool.items.length < 2 || isBusy || isRecording}
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -93,14 +99,13 @@ export function GiftBoxView({
           round={round}
           phase={phase}
           activeSlotId={activeSlotId}
+          phaseDurations={phaseDurations}
           winningItem={winningItem}
           winningTier={winningTier}
           lastResult={lastResult}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
           onSelect={handleSelectBox}
-          onShakeComplete={handleShakeComplete}
-          onRevealComplete={handleRevealComplete}
         />
       ) : (
         <GiftBoxComfortableStage
@@ -110,14 +115,13 @@ export function GiftBoxView({
           activeSlotId={activeSlotId}
           probabilitiesByItemId={probabilitiesByItemId}
           tiersByItemId={tiersByItemId}
+          phaseDurations={phaseDurations}
           winningItem={winningItem}
           winningTier={winningTier}
           lastResult={lastResult}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
           onSelect={handleSelectBox}
-          onShakeComplete={handleShakeComplete}
-          onRevealComplete={handleRevealComplete}
         />
       )}
 

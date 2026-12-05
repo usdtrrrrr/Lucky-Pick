@@ -5,7 +5,7 @@ import { ArrowDown, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useMemo } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -46,6 +46,7 @@ export function PlinkoView({
     probabilitiesByItemId,
     lastResult,
     dropBall,
+    skipDrop,
   } = usePlinko({
     pool,
     isRecording,
@@ -54,6 +55,18 @@ export function PlinkoView({
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
   });
+
+  const isRunning = phase === "dropping" || phase === "settling";
+  const { markSkipped } = useModePacingAudio("plinko", isRunning, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipDrop();
+  }, [markSkipped, skipDrop]);
+
+  const isDisabled = pool.items.length < 2 || isRunning || isRecording;
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const winningSlot = useMemo(
@@ -72,12 +85,14 @@ export function PlinkoView({
     <div className="flex h-full min-h-0 flex-col">
       <ModeTopBarControls
         onPrimaryAction={dropBall}
-        primaryDisabled={pool.items.length < 2 || phase === "dropping" || isRecording}
+        primaryDisabled={isDisabled}
+        isRunning={isRunning && !isRecording}
+        onSkip={handleSkip}
       >
         <button
           type="button"
           onClick={dropBall}
-          disabled={pool.items.length < 2 || phase === "dropping" || isRecording}
+          disabled={isDisabled}
           className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           {lastResult ? (
@@ -86,13 +101,15 @@ export function PlinkoView({
             <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           <span>
-            {phase === "dropping"
-              ? isSlowLastBounce
-                ? "Final bounce..."
-                : "Dropping..."
-              : lastResult
-                ? "Drop again"
-                : "Drop ball"}
+            {phase === "settling"
+              ? "Settling..."
+              : phase === "dropping"
+                ? isSlowLastBounce
+                  ? "Final bounce..."
+                  : "Dropping..."
+                : lastResult
+                  ? "Drop again"
+                  : "Drop ball"}
           </span>
         </button>
       </ModeTopBarControls>
@@ -121,9 +138,9 @@ export function PlinkoView({
 
         <div className="min-h-[48px] shrink-0 text-center">
           <AnimatePresence mode="wait">
-            {phase === "dropping" ? (
+            {isRunning ? (
               <motion.div
-                key="plinko-dropping"
+                key={`plinko-${phase}-${isSlowLastBounce ? "slow" : "fast"}`}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
@@ -131,7 +148,11 @@ export function PlinkoView({
                 className="space-y-0.5"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  {isSlowLastBounce ? "Slow last bounce" : "Bouncing through pegs"}
+                  {phase === "settling"
+                    ? "Settled · confirming slot"
+                    : isSlowLastBounce
+                      ? "Slow motion · last two rows"
+                      : "Bouncing through pegs"}
                 </p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Every item has a proportional slot; crypto draw picks the winner

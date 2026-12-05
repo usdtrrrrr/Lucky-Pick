@@ -5,7 +5,7 @@ import { Play, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import { getArtDetailLevel } from "@/lib/art";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
@@ -37,12 +37,14 @@ export function SlotMachineView({
     phase,
     reels,
     settledReels,
+    isTeasingReel3,
+    isSkipped,
     lastResult,
     probabilitiesByItemId,
     prefersReducedMotion,
     leverPulled,
     handlePullLever,
-    handleReelComplete,
+    skipSpin,
   } = useSlotMachine({
     pool,
     isRecording,
@@ -54,36 +56,57 @@ export function SlotMachineView({
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const settledCount = settledReels.filter(Boolean).length;
   const prevSettledRef = useRef(0);
-  const isDisabled = pool.items.length < 2 || phase === "spinning" || isRecording;
+  const isBusy = phase === "spinning" || phase === "beat";
+  const { markSkipped } = useModePacingAudio("slot-machine", isBusy, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipSpin();
+  }, [markSkipped, skipSpin]);
+
+  const isDisabled = pool.items.length < 2 || isBusy || isRecording;
   const detail = getArtDetailLevel(densityTier);
 
+  // Periodic ticks while reels spin; progressively slower during Reel 3 crawl, silent during reveal beat
   useEffect(() => {
     if (phase !== "spinning" || prefersReducedMotion) {
-      prevSettledRef.current = 0;
       return;
     }
 
+    const intervalMs = isTeasingReel3 ? 210 : 115;
     const intervalId = setInterval(() => {
-      triggerTick();
-    }, 115);
+      triggerTick(
+        isTeasingReel3
+          ? { pitchScale: 1.08, volumeScale: 0.72 }
+          : undefined
+      );
+    }, intervalMs);
 
     return () => {
       clearInterval(intervalId);
     };
-  }, [phase, prefersReducedMotion, triggerTick]);
+  }, [isTeasingReel3, phase, prefersReducedMotion, triggerTick]);
 
   useEffect(() => {
-    if (phase === "spinning" && !prefersReducedMotion && settledCount > prevSettledRef.current) {
-      triggerTick();
+    if (!isBusy) {
+      prevSettledRef.current = 0;
+      return;
+    }
+    if (!prefersReducedMotion && settledCount > prevSettledRef.current) {
+      triggerTick({ pitchScale: 1.24, volumeScale: 0.92 });
     }
     prevSettledRef.current = settledCount;
-  }, [phase, prefersReducedMotion, settledCount, triggerTick]);
+  }, [isBusy, prefersReducedMotion, settledCount, triggerTick]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ModeTopBarControls
         onPrimaryAction={handlePullLever}
         primaryDisabled={isDisabled}
+        isRunning={isBusy && !isRecording}
+        onSkip={handleSkip}
       >
         <button
           type="button"
@@ -97,7 +120,7 @@ export function SlotMachineView({
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           <span>
-            {phase === "spinning"
+            {isBusy
               ? "Spinning..."
               : lastResult
                 ? "Spin again"
@@ -112,31 +135,44 @@ export function SlotMachineView({
           spinRound={spinRound}
           phase={phase}
           settledReels={settledReels}
+          isTeasingReel3={isTeasingReel3}
+          isSkipped={isSkipped}
           leverPulled={leverPulled}
           isDisabled={isDisabled}
           detail={detail}
           prefersReducedMotion={prefersReducedMotion}
           wonLabel={winningItem?.label ?? null}
           onPullLever={handlePullLever}
-          onReelComplete={handleReelComplete}
         />
 
         <div className="min-h-[48px] shrink-0 text-center">
           <AnimatePresence mode="wait">
-            {phase === "spinning" ? (
+            {isBusy ? (
               <motion.div
-                key="slot-spinning"
+                key={`slot-${phase}-${isTeasingReel3 ? "tease" : "spin"}`}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.14 }}
                 className="space-y-0.5"
               >
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  Reels locking ({settledCount}/{SLOT_REEL_COUNT})
+                <p
+                  className={`text-xs font-medium ${
+                    isTeasingReel3
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-emerald-700 dark:text-emerald-400"
+                  }`}
+                >
+                  {phase === "beat"
+                    ? "All reels locked..."
+                    : isTeasingReel3
+                      ? "First two match! Final drum crawling..."
+                      : `Reels locking (${settledCount}/${SLOT_REEL_COUNT})`}
                 </p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Each drum locks sequentially onto the weighted winner
+                  {phase === "beat"
+                    ? "Holding for jackpot confirmation"
+                    : "Each drum locks sequentially onto the weighted winner"}
                 </p>
               </motion.div>
             ) : winningItem && lastResult ? (

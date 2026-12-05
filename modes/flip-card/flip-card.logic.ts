@@ -128,6 +128,35 @@ export function createShuffledCardDeck(
   }));
 }
 
+export function assignRemainingCardItems(
+  deck: FlipCardSlot[],
+  items: PoolItem[],
+  winnerSlotId: string,
+  winnerItem: PoolItem,
+  rng?: () => number
+): Record<string, PoolItem> {
+  const remainingPool = [...items];
+  const winnerIdx = remainingPool.findIndex((item) => item.id === winnerItem.id);
+  if (winnerIdx >= 0) remainingPool.splice(winnerIdx, 1);
+
+  for (let i = remainingPool.length - 1; i > 0; i -= 1) {
+    const swapIdx = secureRandomInt(i + 1, rng);
+    const tmp = remainingPool[i];
+    remainingPool[i] = remainingPool[swapIdx];
+    remainingPool[swapIdx] = tmp;
+  }
+
+  const assigned: Record<string, PoolItem> = {};
+  let cursor = 0;
+  for (const slot of deck) {
+    if (slot.slotId === winnerSlotId) continue;
+    const item = remainingPool[cursor];
+    if (item) assigned[slot.slotId] = item;
+    cursor += 1;
+  }
+  return assigned;
+}
+
 export function runFlipCard(
   pool: Pool,
   _options?: ModeOptions,

@@ -5,7 +5,7 @@ import { Hand, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration, useElementSize } from "@/hooks";
+import { useCelebration, useElementSize, useModePacingAudio } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -39,12 +39,14 @@ export function ClawMachineView({
     capsules,
     clawXPercent,
     cableDropPx,
+    moveDurationSec,
     prongsOpen,
     grabbedItemId,
     probabilitiesByItemId,
     lastResult,
     prefersReducedMotion,
     startGrab,
+    skipGrab,
   } = useClawMachine({
     pool,
     isRecording,
@@ -58,12 +60,22 @@ export function ClawMachineView({
 
   const winningItem = lastResult?.selectedItems[0] ?? null;
   const isBusy = phase !== "ready" && phase !== "won";
+  const { markSkipped } = useModePacingAudio("claw-machine", isBusy, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipGrab();
+  }, [markSkipped, skipGrab]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ModeTopBarControls
         onPrimaryAction={startGrab}
         primaryDisabled={pool.items.length < 2 || isBusy || isRecording}
+        isRunning={isBusy && !isRecording}
+        onSkip={handleSkip}
       >
         <button
           type="button"
@@ -95,6 +107,7 @@ export function ClawMachineView({
           phase={phase}
           clawXPercent={clawXPercent}
           cableDropPx={cableDropPx}
+          moveDurationSec={moveDurationSec}
           prongsOpen={prongsOpen}
           grabbedItemId={grabbedItemId}
           winningItemId={winningItem?.id ?? null}
@@ -114,11 +127,17 @@ export function ClawMachineView({
                 className="space-y-0.5"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  {phase === "slipped"
-                    ? "Capsule slipped — re-centering claw"
-                    : phase === "carrying"
-                      ? "Carrying prize to chute"
-                      : "Positioning claw"}
+                  {phase === "hovering"
+                    ? "Hovering over target capsule..."
+                    : phase === "gripping"
+                      ? "Locking prongs onto prize..."
+                      : phase === "slipped"
+                        ? "Capsule slipped — re-centering claw"
+                        : phase === "carrying"
+                          ? "Carrying prize to chute"
+                          : phase === "releasing" || phase === "reveal-beat"
+                            ? "Releasing into prize chute..."
+                            : "Positioning claw"}
                 </p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Weighted crypto draw locks the prize capsule

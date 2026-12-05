@@ -1,10 +1,11 @@
-// modes/coin-dice/Dice3D.tsx — Rounded ivory 3D die with engraved corner pips and bold item label
+// modes/coin-dice/Dice3D.tsx — Rounded ivory 3D die with drama-scaled toss, bounce, and long final wobble
 "use client";
 
 import { motion } from "motion/react";
 import { getSeededArtVariation } from "@/lib/art";
 import type { DieFaceSpec } from "./coin-dice.logic";
-import type { CoinDicePhase } from "./useCoinDice";
+import type { CoinDicePhase } from "./coin-dice-pacing";
+import type { CoinDicePhaseDurations } from "./useCoinDice";
 
 interface Dice3DProps {
   faces: DieFaceSpec[];
@@ -12,6 +13,7 @@ interface Dice3DProps {
   rotateY: number;
   rotateZ: number;
   phase: CoinDicePhase;
+  phaseDurations?: CoinDicePhaseDurations;
   winningFaceIndex: number | null;
   prefersReducedMotion: boolean;
 }
@@ -31,19 +33,37 @@ export function Dice3D({
   rotateY,
   rotateZ,
   phase,
+  phaseDurations = { tossMs: 1800, bouncesMs: 1400, finalWobbleMs: 2200 },
   winningFaceIndex,
   prefersReducedMotion,
 }: Dice3DProps) {
-  const duration =
-    prefersReducedMotion ? 0.01 : phase === "tumbling" ? 1.22 : 0.65;
+  const duration = prefersReducedMotion
+    ? 0.01
+    : phase === "tumbling"
+      ? Math.max(0.25, phaseDurations.tossMs / 1000)
+      : phase === "bouncing"
+        ? Math.max(0.2, phaseDurations.bouncesMs / 1000)
+        : phase === "wobbling"
+          ? Math.max(0.25, phaseDurations.finalWobbleMs / 1000)
+          : 0.25;
+
+  const wobbleRotateZ =
+    phase === "wobbling" && !prefersReducedMotion
+      ? [8, -6, 4, -2.2, 0.9, 0]
+      : rotateZ;
 
   return (
     <div className="flex h-44 items-center justify-center [perspective:900px]">
       <motion.div
-        animate={{ rotateX, rotateY, rotateZ }}
+        animate={{ rotateX, rotateY, rotateZ: wobbleRotateZ }}
         transition={{
           duration,
-          ease: phase === "tumbling" ? [0.22, 0.72, 0.25, 1] : [0.22, 1, 0.36, 1],
+          ease:
+            phase === "tumbling"
+              ? [0.22, 0.72, 0.25, 1]
+              : phase === "wobbling"
+                ? [0.08, 0.85, 0.2, 1]
+                : [0.22, 1, 0.36, 1],
         }}
         className="lp-die-3d relative h-[136px] w-[136px] [transform-style:preserve-3d]"
       >
@@ -63,7 +83,6 @@ export function Dice3D({
                   : "border-zinc-300 bg-gradient-to-br from-stone-50 via-white to-stone-200 text-zinc-900"
               }`}
             >
-              {/* Recessed die pips SVG badge */}
               <div className="flex w-full items-center justify-between">
                 <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">
                   <rect

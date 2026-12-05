@@ -1,8 +1,8 @@
-// modes/claw-machine/useClawMachine.ts — Client animation timeline and state hook for Claw Machine
+// modes/claw-machine/useClawMachine.ts — Paced Claw Machine hook with drama scaling, slip pause, and instant Skip
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDramaLevel } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
@@ -14,6 +14,7 @@ import {
   type ClawCapsule,
   type ClawMachinePlan,
 } from "./claw-machine.logic";
+import { computeClawPacingSchedule } from "./claw-pacing";
 import { scheduleClawGrabSequence, type ClawPhase } from "./claw-timeline";
 
 export type { ClawPhase };
@@ -29,6 +30,7 @@ export interface UseClawMachineResult {
   capsules: ClawCapsule[];
   clawXPercent: number;
   cableDropPx: number;
+  moveDurationSec: number;
   prongsOpen: boolean;
   grabbedItemId: string | null;
   didSlipRound: boolean;
@@ -37,6 +39,7 @@ export interface UseClawMachineResult {
   lastResult: ModePickResult | null;
   prefersReducedMotion: boolean;
   startGrab: () => void;
+  skipGrab: () => void;
 }
 
 export function useClawMachine({
@@ -48,22 +51,26 @@ export function useClawMachine({
   onPickComplete,
   onTick,
 }: UseClawMachineOptions): UseClawMachineResult {
-  const prefersReducedMotion = Boolean(useReducedMotion());
+  const { dramaLevel, prefersReducedMotion } = useDramaLevel();
   const [phase, setPhase] = useState<ClawPhase>("ready");
   const [activePlan, setActivePlan] = useState<ClawMachinePlan | null>(null);
   const [clawXPercent, setClawXPercent] = useState(CHUTE_X_PERCENT);
   const [cableDropPx, setCableDropPx] = useState(26);
+  const [moveDurationSec, setMoveDurationSec] = useState(0.45);
   const [prongsOpen, setProngsOpen] = useState(true);
   const [grabbedItemId, setGrabbedItemId] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<ModePickResult | null>(null);
 
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const runIdRef = useRef(0);
+  const activePlanRef = useRef<ClawMachinePlan | null>(null);
   const onTickRef = useRef(onTick);
+  const onPickCompleteRef = useRef(onPickComplete);
 
   useEffect(() => {
     onTickRef.current = onTick;
-  }, [onTick]);
+    onPickCompleteRef.current = onPickComplete;
+  }, [onPickComplete, onTick]);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
@@ -73,6 +80,7 @@ export function useClawMachine({
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
+      activePlanRef.current = null;
       clearTimers();
     };
   }, [clearTimers]);
@@ -95,6 +103,28 @@ export function useClawMachine({
     [cabinetHeight, cabinetWidth, pool.items]
   );
 
+  const finalizeGrab = useCallback(
+    (plan: ClawMachinePlan) => {
+      runIdRef.current += 1;
+      clearTimers();
+      activePlanRef.current = null;
+      setMoveDurationSec(0.01);
+      setClawXPercent(CHUTE_X_PERCENT);
+      setCableDropPx(26);
+      setProngsOpen(true);
+      setGrabbedItemId(plan.targetCapsule.item.id);
+      setPhase("won");
+      setLastResult(plan.result);
+      void onPickCompleteRef.current(plan.result);
+    },
+    [clearTimers]
+  );
+
+  const skipGrab = useCallback(() => {
+    const plan = activePlanRef.current;
+    if (plan) finalizeGrab(plan);
+  }, [finalizeGrab]);
+
   const startGrab = useCallback(() => {
     const busy = phase !== "ready" && phase !== "won";
     if (pool.items.length < 2 || busy || isRecording) return;
@@ -104,38 +134,39 @@ export function useClawMachine({
     runIdRef.current = runId;
 
     const plan = createClawPlan(pool, cabinetWidth, cabinetHeight);
+    const pacing = computeClawPacingSchedule(
+      plan.didSlip,
+      dramaLevel,
+      prefersReducedMotion
+    );
+    activePlanRef.current = plan;
     setActivePlan(plan);
     setLastResult(null);
     setGrabbedItemId(null);
 
-    if (prefersReducedMotion) {
-      setClawXPercent(CHUTE_X_PERCENT);
-      setCableDropPx(26);
-      setProngsOpen(true);
-      setGrabbedItemId(plan.targetCapsule.item.id);
-      setPhase("won");
-      setLastResult(plan.result);
-      void onPickComplete(plan.result);
+    if (pacing.revealAtMs <= 0) {
+      finalizeGrab(plan);
       return;
     }
 
-    scheduleClawGrabSequence(plan, runId, {
+    scheduleClawGrabSequence(plan, pacing, runId, {
       schedule,
       setPhase,
+      setMoveDurationSec,
       setClawXPercent,
       setCableDropPx,
       setProngsOpen,
       setGrabbedItemId,
-      setLastResult,
       onTick: () => onTickRef.current?.(),
-      onPickComplete,
+      onFinalize: finalizeGrab,
     });
   }, [
     cabinetHeight,
     cabinetWidth,
     clearTimers,
+    dramaLevel,
+    finalizeGrab,
     isRecording,
-    onPickComplete,
     phase,
     pool,
     prefersReducedMotion,
@@ -151,6 +182,7 @@ export function useClawMachine({
     capsules,
     clawXPercent,
     cableDropPx,
+    moveDurationSec,
     prongsOpen,
     grabbedItemId,
     didSlipRound: activePlan?.didSlip ?? false,
@@ -159,5 +191,6 @@ export function useClawMachine({
     lastResult,
     prefersReducedMotion,
     startGrab,
+    skipGrab,
   };
 }

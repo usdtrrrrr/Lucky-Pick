@@ -1,4 +1,4 @@
-// components/pick/TopBarActionPortal.tsx — Shared portal context for rendering active mode actions inside the slim /pick bar
+// components/pick/TopBarActionPortal.tsx — Shared portal context for rendering active mode actions and run skip controls
 "use client";
 
 import {
@@ -10,9 +10,15 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+export interface RunControlRegistration {
+  isRunning: boolean;
+  onSkip: (() => void) | null;
+}
+
 export interface TopBarActionPortalContextValue {
   container: HTMLElement | null;
   registerPrimaryAction: (handler: (() => void) | null) => void;
+  registerRunControl?: (control: RunControlRegistration | null) => void;
 }
 
 export const TopBarActionPortalContext = createContext<
@@ -22,24 +28,31 @@ export const TopBarActionPortalContext = createContext<
 interface ModeTopBarControlsProps {
   onPrimaryAction?: () => void;
   primaryDisabled?: boolean;
+  isRunning?: boolean;
+  onSkip?: () => void;
   children: ReactNode;
 }
 
 export function ModeTopBarControls({
   onPrimaryAction,
   primaryDisabled = false,
+  isRunning = false,
+  onSkip,
   children,
 }: ModeTopBarControlsProps) {
   const portalContext = useContext(TopBarActionPortalContext);
   const actionRef = useRef(onPrimaryAction);
   const disabledRef = useRef(primaryDisabled);
+  const skipRef = useRef(onSkip);
 
   useEffect(() => {
     actionRef.current = onPrimaryAction;
     disabledRef.current = primaryDisabled;
-  }, [onPrimaryAction, primaryDisabled]);
+    skipRef.current = onSkip;
+  }, [onPrimaryAction, primaryDisabled, onSkip]);
 
   const registerPrimaryAction = portalContext?.registerPrimaryAction;
+  const registerRunControl = portalContext?.registerRunControl;
 
   useEffect(() => {
     if (!registerPrimaryAction) return;
@@ -52,6 +65,21 @@ export function ModeTopBarControls({
       registerPrimaryAction(null);
     };
   }, [registerPrimaryAction]);
+
+  useEffect(() => {
+    if (!registerRunControl) return;
+    registerRunControl({
+      isRunning,
+      onSkip: isRunning
+        ? () => {
+            skipRef.current?.();
+          }
+        : null,
+    });
+    return () => {
+      registerRunControl(null);
+    };
+  }, [isRunning, registerRunControl]);
 
   if (portalContext !== undefined) {
     if (!portalContext.container) {

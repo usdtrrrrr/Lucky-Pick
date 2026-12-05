@@ -1,8 +1,8 @@
-// modes/plinko/usePlinko.ts — Interpolated physics playback and state hook for Plinko
+// modes/plinko/usePlinko.ts — Paced Plinko physics playback hook with drama scaling and Skip
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDramaLevel } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import { useAutoRunTrigger } from "../useAutoRunTrigger";
 import {
@@ -15,6 +15,7 @@ import type {
   PlinkoPegEffect,
   PlinkoTrailPoint,
 } from "./plinko-effects";
+import { computePlinkoPlaybackSchedule } from "./plinko-pacing";
 import { buildPlinkoPegs, createPlinkoDropPlan } from "./plinko-path";
 import { computePlinkoGeometry } from "./plinko-physics";
 import {
@@ -40,7 +41,7 @@ export function usePlinko({
   onPickComplete,
   onTick,
 }: UsePlinkoOptions): UsePlinkoResult {
-  const prefersReducedMotion = Boolean(useReducedMotion());
+  const { dramaLevel, prefersReducedMotion } = useDramaLevel();
   const [phase, setPhase] = useState<PlinkoPhase>("ready");
   const [activePlan, setActivePlan] = useState<PlinkoDropPlan | null>(null);
   const [ballPos, setBallPos] = useState<{ x: number; y: number } | null>(null);
@@ -52,18 +53,29 @@ export function usePlinko({
 
   const rafRef = useRef<number | null>(null);
   const runIdRef = useRef(0);
+  const activePlanRef = useRef<PlinkoDropPlan | null>(null);
   const onTickRef = useRef(onTick);
+  const onPickCompleteRef = useRef(onPickComplete);
 
   useEffect(() => {
     onTickRef.current = onTick;
-  }, [onTick]);
+    onPickCompleteRef.current = onPickComplete;
+  }, [onPickComplete, onTick]);
+
+  const stopRaf = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
-      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+      activePlanRef.current = null;
+      stopRaf();
     };
-  }, []);
+  }, [stopRaf]);
 
   const { totalWeight, probabilitiesByItemId } = useMemo(
     () => computePlinkoProbabilities(pool.items),
@@ -80,17 +92,53 @@ export function usePlinko({
     [previewGeometry]
   );
 
+  const finalizeDrop = useCallback(
+    (plan: PlinkoDropPlan) => {
+      runIdRef.current += 1;
+      stopRaf();
+      activePlanRef.current = null;
+      const lastFrame = plan.frames[plan.frames.length - 1];
+      if (lastFrame) {
+        setBallPos({ x: lastFrame.x, y: lastFrame.y });
+      }
+      setTrail([]);
+      setPegEffects({});
+      setBallSquash(null);
+      setIsSlowLastBounce(false);
+      setPhase("landed");
+      setLastResult(plan.result);
+      void onPickCompleteRef.current(plan.result);
+    },
+    [stopRaf]
+  );
+
+  const skipDrop = useCallback(() => {
+    const plan = activePlanRef.current;
+    if (!plan) return;
+    finalizeDrop(plan);
+  }, [finalizeDrop]);
+
   const dropBall = useCallback(() => {
-    if (pool.items.length < 2 || phase === "dropping" || isRecording) return;
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+    if (
+      pool.items.length < 2 ||
+      phase === "dropping" ||
+      phase === "settling" ||
+      isRecording
+    ) {
+      return;
     }
+    stopRaf();
 
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
 
     const plan = createPlinkoDropPlan(pool);
+    const schedule = computePlinkoPlaybackSchedule(
+      plan,
+      dramaLevel,
+      prefersReducedMotion
+    );
+    activePlanRef.current = plan;
     setActivePlan(plan);
     setLastResult(null);
     setTrail([]);
@@ -101,17 +149,15 @@ export function usePlinko({
     const lastFrame = plan.frames[plan.frames.length - 1];
     if (!lastFrame) return;
 
-    if (prefersReducedMotion || plan.frames.length < 2) {
-      setBallPos({ x: lastFrame.x, y: lastFrame.y });
-      setPhase("landed");
-      setLastResult(plan.result);
-      void onPickComplete(plan.result);
+    if (schedule.totalPlaybackMs <= 0 || plan.frames.length < 2) {
+      finalizeDrop(plan);
       return;
     }
 
     setPhase("dropping");
     startPlinkoPlayback({
       plan,
+      schedule,
       runId,
       runIdRef,
       rafRef,
@@ -122,10 +168,17 @@ export function usePlinko({
       setPegEffects,
       setBallSquash,
       setPhase,
-      setLastResult,
-      onPickComplete,
+      onFinalize: finalizeDrop,
     });
-  }, [isRecording, onPickComplete, phase, pool, prefersReducedMotion]);
+  }, [
+    dramaLevel,
+    finalizeDrop,
+    isRecording,
+    phase,
+    pool,
+    prefersReducedMotion,
+    stopRaf,
+  ]);
 
   useAutoRunTrigger(autoRunToken, dropBall);
 
@@ -148,5 +201,6 @@ export function usePlinko({
     lastResult,
     prefersReducedMotion,
     dropBall,
+    skipDrop,
   };
 }

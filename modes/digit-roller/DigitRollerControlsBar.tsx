@@ -7,6 +7,7 @@ import type { DigitRollerPhase } from "./useDigitRoller";
 interface DigitRollerControlsBarProps {
   phase: DigitRollerPhase;
   isBusy: boolean;
+  isRunning: boolean;
   isExhausted: boolean;
   hasLastResult: boolean;
   noRepeats: boolean;
@@ -14,12 +15,14 @@ interface DigitRollerControlsBarProps {
   drawnCount: number;
   hasActivePlan: boolean;
   onRoll: () => void;
+  onSkip: () => void;
   onReset: () => void;
 }
 
 export function DigitRollerControlsBar({
   phase,
   isBusy,
+  isRunning,
   isExhausted,
   hasLastResult,
   noRepeats,
@@ -27,12 +30,15 @@ export function DigitRollerControlsBar({
   drawnCount,
   hasActivePlan,
   onRoll,
+  onSkip,
   onReset,
 }: DigitRollerControlsBarProps) {
   return (
     <ModeTopBarControls
       onPrimaryAction={onRoll}
       primaryDisabled={isBusy || isExhausted}
+      isRunning={isRunning}
+      onSkip={onSkip}
     >
       <button
         type="button"
@@ -78,7 +84,7 @@ export function DigitRollerControlsBar({
         <span>
           {phase === "rolling"
             ? "Flipping..."
-            : phase === "suspense"
+            : phase === "suspense" || phase === "beat"
               ? "Final..."
               : hasLastResult
                 ? "Roll again"

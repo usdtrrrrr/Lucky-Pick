@@ -32,6 +32,33 @@ const PEG_RESTITUTION = 0.5;
 const FLOOR_RESTITUTION = 0.44;
 const AIR_DAMPING = 0.9992;
 const MAX_SIM_FRAMES = 720;
+const EMPTY_IMPACTS: PlinkoImpact[] = [];
+
+export interface PlinkoPrecomputedBoard {
+  pegBuckets: Array<{ y: number; pegs: Array<{ key: string; x: number; y: number }> }>;
+  dividerXs: number[];
+}
+
+export function buildPlinkoPrecomputedBoard(
+  pegs: PlinkoPeg[],
+  slots: PlinkoSlot[]
+): PlinkoPrecomputedBoard {
+  const pegRowsByY = new Map<number, Array<{ key: string; x: number; y: number }>>();
+  for (const peg of pegs) {
+    const px = peg.x * PLINKO_WORLD_W;
+    const py = peg.y * PLINKO_WORLD_H;
+    const list = pegRowsByY.get(peg.row);
+    if (list) list.push({ key: peg.key, x: px, y: py });
+    else pegRowsByY.set(peg.row, [{ key: peg.key, x: px, y: py }]);
+  }
+  return {
+    pegBuckets: Array.from(pegRowsByY.values()).map((items) => ({
+      y: items[0].y,
+      pegs: items,
+    })),
+    dividerXs: slots.slice(1).map((slot) => slot.startX * PLINKO_WORLD_W),
+  };
+}
 
 export interface PlinkoSimulationOptions {
   dropXWorld: number;
@@ -39,6 +66,7 @@ export interface PlinkoSimulationOptions {
   pegs: PlinkoPeg[];
   slots: PlinkoSlot[];
   geometry: PlinkoGeometry;
+  precomputed?: PlinkoPrecomputedBoard;
   steeringTargetXWorld?: number;
   steeringGain?: number;
   steerStartY?: number;
@@ -55,18 +83,16 @@ export function simulatePlinkoDrop({
   pegs,
   slots,
   geometry,
+  precomputed,
   steeringTargetXWorld,
   steeringGain = 1,
   steerStartY = 208,
   rng,
 }: PlinkoSimulationOptions): { frames: PlinkoPhysicsFrame[]; finalXNorm: number } {
-  const pegWorld = pegs.map((peg) => ({
-    key: peg.key,
-    x: peg.x * PLINKO_WORLD_W,
-    y: peg.y * PLINKO_WORLD_H,
-  }));
-  const dividerXs = slots.slice(1).map((slot) => slot.startX * PLINKO_WORLD_W);
+  const board = precomputed ?? buildPlinkoPrecomputedBoard(pegs, slots);
+  const { pegBuckets, dividerXs } = board;
   const floorBallY = PLINKO_SLOT_FLOOR_Y - geometry.ballRadius;
+  const pegHitReach = geometry.ballRadius + geometry.pegRadius + 0.5;
 
   const state: SimState = {
     x: clamp(dropXWorld, geometry.ballRadius + 1, PLINKO_WORLD_W - geometry.ballRadius - 1),
@@ -76,14 +102,15 @@ export function simulatePlinkoDrop({
   };
 
   const frames: PlinkoPhysicsFrame[] = [
-    { tMs: 0, x: state.x / PLINKO_WORLD_W, y: state.y / PLINKO_WORLD_H, vx: state.vx, vy: state.vy, impacts: [] },
+    { tMs: 0, x: state.x / PLINKO_WORLD_W, y: state.y / PLINKO_WORLD_H, vx: state.vx, vy: state.vy, impacts: EMPTY_IMPACTS },
   ];
 
   let floorHits = 0;
   let settleTicks = 0;
 
   for (let frameIdx = 1; frameIdx <= MAX_SIM_FRAMES; frameIdx++) {
-    const frameImpacts: PlinkoImpact[] = [];
+    let frameImpacts: PlinkoImpact[] | null = null;
+    const sinkImpacts: PlinkoImpact[] = [];
 
     for (let sub = 0; sub < SUBSTEPS; sub++) {
       state.vy += GRAVITY * SUB_DT;
@@ -103,14 +130,18 @@ export function simulatePlinkoDrop({
       state.y += state.vy * SUB_DT;
 
       resolveWallsAndDividers(
-        state, PLINKO_WORLD_W, PLINKO_SLOT_TOP_Y, dividerXs, geometry, frameImpacts, rng
+        state, PLINKO_WORLD_W, PLINKO_SLOT_TOP_Y, dividerXs, geometry, sinkImpacts, rng
       );
 
-      for (const peg of pegWorld) {
-        resolveCircleHit(
-          state, geometry.ballRadius, peg.x, peg.y, geometry.pegRadius,
-          PEG_RESTITUTION, "peg", peg.key, frameImpacts, rng
-        );
+      for (const bucket of pegBuckets) {
+        if (Math.abs(state.y - bucket.y) > pegHitReach) continue;
+        for (const peg of bucket.pegs) {
+          if (Math.abs(state.x - peg.x) > pegHitReach) continue;
+          resolveCircleHit(
+            state, geometry.ballRadius, peg.x, peg.y, geometry.pegRadius,
+            PEG_RESTITUTION, "peg", peg.key, sinkImpacts, rng
+          );
+        }
       }
 
       if (state.y >= floorBallY) {
@@ -119,7 +150,7 @@ export function simulatePlinkoDrop({
           const spd = state.vy;
           if (spd > 28) {
             floorHits += 1;
-            frameImpacts.push({ pegKey: null, kind: "floor", speed: spd, normalX: 0, normalY: -1 });
+            sinkImpacts.push({ pegKey: null, kind: "floor", speed: spd, normalX: 0, normalY: -1 });
           }
           state.vy = Math.abs(state.vy * FLOOR_RESTITUTION) < 22 ? 0 : -state.vy * FLOOR_RESTITUTION;
           state.vx *= 0.88;
@@ -127,13 +158,15 @@ export function simulatePlinkoDrop({
       }
     }
 
+    if (sinkImpacts.length > 0) frameImpacts = sinkImpacts;
+
     frames.push({
       tMs: frameIdx * PLINKO_FRAME_MS,
       x: state.x / PLINKO_WORLD_W,
       y: state.y / PLINKO_WORLD_H,
       vx: state.vx,
       vy: state.vy,
-      impacts: frameImpacts,
+      impacts: frameImpacts ?? EMPTY_IMPACTS,
     });
 
     if (state.y >= floorBallY - 0.8 && floorHits >= 1 && Math.hypot(state.vx, state.vy) < 14) {

@@ -5,7 +5,7 @@ import { Flame, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
@@ -41,6 +41,7 @@ export function HotPotatoView({
     lastResult,
     prefersReducedMotion,
     startRound,
+    skipRound,
   } = useHotPotato({
     pool,
     isRecording,
@@ -51,13 +52,25 @@ export function HotPotatoView({
   });
 
   const victimItem = lastResult?.selectedItems[0] ?? null;
-  const isBusy = phase === "passing" || phase === "exploding" || isRecording;
+  const isRunning = phase === "passing" || phase === "exploding";
+  const { markSkipped } = useModePacingAudio("hot-potato", isRunning, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipRound();
+  }, [markSkipped, skipRound]);
+
+  const isBusy = isRunning || isRecording;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ModeTopBarControls
         onPrimaryAction={startRound}
         primaryDisabled={pool.items.length < 2 || isBusy}
+        isRunning={isRunning && !isRecording}
+        onSkip={handleSkip}
       >
         <button
           type="button"
@@ -96,7 +109,7 @@ export function HotPotatoView({
           <AnimatePresence mode="wait">
             {phase === "passing" || phase === "exploding" ? (
               <motion.div
-                key="hp-passing"
+                key={`hp-${phase}`}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
@@ -107,7 +120,7 @@ export function HotPotatoView({
                   {phase === "exploding" ? "Fuse burned out" : "Bomb in motion"}
                 </p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Tick speed accelerates as the fuse shortens
+                  Hidden fuse · pace shifts wildly before detonation
                 </p>
               </motion.div>
             ) : victimItem && lastResult ? (

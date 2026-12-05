@@ -5,6 +5,8 @@ export {
   PoolDrawerPortalContext,
 } from "./pick/CollapsibleOddsSection";
 export { PickResultModal } from "./pick/PickResultModal";
+export { DramaSelector } from "./pick/DramaSelector";
+export { FittedTileName } from "./pick/FittedTileName";
 export {
   ModeTopBarControls,
   TopBarActionPortalContext,

@@ -13,13 +13,14 @@ interface SlotCabinetFrameProps {
   spinRound: number;
   phase: SlotMachinePhase;
   settledReels: boolean[];
+  isTeasingReel3: boolean;
+  isSkipped: boolean;
   leverPulled: boolean;
   isDisabled: boolean;
   detail: ArtDetailLevel;
   prefersReducedMotion: boolean;
   wonLabel: string | null;
   onPullLever: () => void;
-  onReelComplete: (completedRound: number, reelIndex: number) => void;
 }
 
 const MARQUEE_BULBS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -37,13 +38,14 @@ export function SlotCabinetFrame({
   spinRound,
   phase,
   settledReels,
+  isTeasingReel3,
+  isSkipped,
   leverPulled,
   isDisabled,
   detail,
   prefersReducedMotion,
   wonLabel,
   onPullLever,
-  onReelComplete,
 }: SlotCabinetFrameProps) {
   const isRevealed = phase === "revealed";
 
@@ -67,7 +69,7 @@ export function SlotCabinetFrame({
 
           <div className="flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-zinc-950/90 px-3 py-0.5 shadow-inner">
             <span className="font-mono text-[11px] font-black tracking-widest text-amber-300">
-              LUCKY 777
+              {isTeasingReel3 ? "2 MATCHED · FINAL REEL" : "LUCKY 777"}
             </span>
           </div>
 
@@ -110,9 +112,10 @@ export function SlotCabinetFrame({
                 spinRound={spinRound}
                 phase={phase}
                 isSettled={Boolean(settledReels[reel.reelIndex])}
+                isTeasing={isTeasingReel3 && reel.reelIndex === 2}
+                isSkipped={isSkipped}
                 detail={detail}
                 prefersReducedMotion={prefersReducedMotion}
-                onReelComplete={onReelComplete}
               />
             ))}
           </div>

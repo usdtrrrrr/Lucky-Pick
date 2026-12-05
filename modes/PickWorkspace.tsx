@@ -17,9 +17,11 @@ import {
   NoPoolsStageState,
   PickWorkspaceSkeleton,
   PresentModeToolbar,
+  StageSkipButton,
 } from "./PickStageStates";
 import { PickTopBar } from "./PickTopBar";
 import { useFocusMode } from "./useFocusMode";
+import { usePacingSkip } from "./usePacingSkip";
 import { usePickStageActions } from "./usePickStageActions";
 import { usePickWorkspaceState } from "./usePickWorkspaceState";
 import { usePresentMode } from "./usePresentMode";
@@ -38,6 +40,8 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
   const primaryActionRef = useRef<(() => void) | null>(null);
   const { stageRef, isPresenting, enterPresent, exitPresent } = usePresentMode();
 
+  const { isRunActive, registerRunControl, triggerSkip } = usePacingSkip();
+
   const registerPrimaryAction = useCallback((handler: (() => void) | null) => {
     primaryActionRef.current = handler;
   }, []);
@@ -47,6 +51,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
       primaryActionRef.current?.();
     },
     disabled: isPresenting,
+    isRunActive,
   });
 
   const {
@@ -54,6 +59,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
     stageResetKey,
     autoRunToken,
     dismissResultModal,
+    flushPendingModal,
     handlePickComplete,
     handlePickAgain,
     handleRemoveAndPickAgain,
@@ -65,6 +71,11 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
     excludePoolItems: state.excludePoolItems,
     deleteItemsFromPool: state.deleteItemsFromPool,
   });
+
+  const handleSkipRun = useCallback(() => {
+    triggerSkip();
+    flushPendingModal();
+  }, [flushPendingModal, triggerSkip]);
 
   const handleCloseModal = useCallback(() => {
     dismissResultModal();
@@ -85,8 +96,9 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
     () => ({
       container: actionSlotEl,
       registerPrimaryAction,
+      registerRunControl,
     }),
-    [actionSlotEl, registerPrimaryAction]
+    [actionSlotEl, registerPrimaryAction, registerRunControl]
   );
 
   return (
@@ -121,6 +133,7 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                     isHistoryExpanded={isHistoryExpanded}
                     canPresent={canPresent}
                     isFocusMode={isFocusMode}
+                    isRunActive={isRunActive}
                     onActionSlotChange={setActionSlotEl}
                     onSelectPool={(poolId) => {
                       dismissResultModal();
@@ -141,28 +154,33 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                       void enterPresent();
                     }}
                     onToggleFocus={toggleFocus}
+                    onSkipRun={handleSkipRun}
                   />
                 ) : null}
 
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div
                     ref={stageRef}
+                    onClick={(event) => {
+                      if (!isRunActive) return;
+                      const el = event.target as HTMLElement | null;
+                      if (el?.closest("button, a, input, select, textarea, [role='button'], [role='dialog']")) return;
+                      handleSkipRun();
+                    }}
                     className={
                       isPresenting
                         ? "fixed inset-0 z-50 flex flex-col overflow-y-auto arcade-backdrop p-3 sm:p-5"
                         : "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto arcade-backdrop arcade-stage-frame m-1.5 sm:m-2"
                     }
                   >
-                    {/* Subtle Glass Sheen at top of stage frame */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-white/25 via-white/5 to-transparent dark:from-white/5"
-                    />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-white/25 via-white/5 to-transparent dark:from-white/5" />
 
                     {isPresenting ? (
                       <PresentModeToolbar
                         onActionSlotChange={setActionSlotEl}
                         onExit={() => void exitPresent()}
+                        isRunActive={isRunActive}
+                        onSkipRun={handleSkipRun}
                       />
                     ) : null}
 
@@ -196,24 +214,19 @@ export function PickWorkspace({ modes }: PickWorkspaceProps) {
                       </motion.div>
                     ) : null}
 
+                    {isRunActive ? <StageSkipButton onSkip={handleSkipRun} /> : null}
+
                     <PickResultModal
-                      isOpen={modalResult !== null}
-                      result={modalResult}
-                      pool={state.activePool}
-                      onClose={handleCloseModal}
-                      onPickAgain={handlePickAgain}
-                      onRemoveAndPickAgain={handleRemoveAndPickAgain}
-                      onRemoveFromList={handleRemoveFromList}
+                      isOpen={modalResult !== null} result={modalResult} pool={state.activePool}
+                      onClose={handleCloseModal} onPickAgain={handlePickAgain}
+                      onRemoveAndPickAgain={handleRemoveAndPickAgain} onRemoveFromList={handleRemoveFromList}
                     />
                   </div>
 
                   {!isPresenting ? (
                     <PickHistoryBar
-                      pool={state.activePool}
-                      records={state.records}
-                      isLoading={state.historyLoading}
-                      isExpanded={isHistoryExpanded}
-                      onToggleExpanded={() => setIsHistoryExpanded((prev) => !prev)}
+                      pool={state.activePool} records={state.records} isLoading={state.historyLoading}
+                      isExpanded={isHistoryExpanded} onToggleExpanded={() => setIsHistoryExpanded((prev) => !prev)}
                       onClearHistory={state.clearHistory}
                     />
                   ) : null}

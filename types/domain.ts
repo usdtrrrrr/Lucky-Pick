@@ -81,6 +81,7 @@ export interface ModePickResult {
   totalWeight: number;
   probabilitiesByItemId: Record<string, number>;
   executedAt: string;
+  presentationDelayMs?: number;
   metadata?: Record<string, unknown>;
 }
 

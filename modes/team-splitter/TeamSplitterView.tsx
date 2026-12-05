@@ -1,13 +1,18 @@
+// modes/team-splitter/TeamSplitterView.tsx — Team Splitter view with drama-scaled burst dealing, final-card pause, and Skip support
 "use client";
 
 import { RotateCcw, Users } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback } from "react";
 import { ModeTopBarControls } from "@/components";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
-import { TEAM_COUNT_MAX, TEAM_COUNT_MIN, TEAM_SPLITTER_MIN_ITEMS } from "./team-splitter.logic";
+import {
+  TEAM_COUNT_MAX,
+  TEAM_COUNT_MIN,
+  TEAM_SPLITTER_MIN_ITEMS,
+} from "./team-splitter.logic";
 import { TeamColumnsGrid } from "./TeamColumnsGrid";
 import { useTeamSplitter } from "./useTeamSplitter";
 
@@ -40,6 +45,7 @@ export function TeamSplitterView({
     lastResult,
     prefersReducedMotion,
     startSplit,
+    skipSplit,
   } = useTeamSplitter({
     pool,
     isRecording,
@@ -49,13 +55,29 @@ export function TeamSplitterView({
     onTick: triggerTick,
   });
 
-  const isBusy = phase === "dealing" || phase === "suspense" || isRecording;
+  const isAnimating =
+    phase === "dealing" ||
+    phase === "suspense" ||
+    phase === "final-cards" ||
+    phase === "beat";
+  const { markSkipped } = useModePacingAudio("team-splitter", isAnimating, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipSplit();
+  }, [markSkipped, skipSplit]);
+
+  const isBusy = isAnimating || isRecording;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ModeTopBarControls
         onPrimaryAction={startSplit}
         primaryDisabled={pool.items.length < TEAM_SPLITTER_MIN_ITEMS || isBusy}
+        isRunning={isAnimating}
+        onSkip={handleSkip}
       >
         <button
           type="button"
@@ -70,12 +92,14 @@ export function TeamSplitterView({
           )}
           <span>
             {phase === "suspense"
-              ? "Last card..."
-              : phase === "dealing"
-                ? `Dealing (${dealtCount}/${totalCards})...`
-                : lastResult
-                  ? "Reshuffle teams"
-                  : "Split teams"}
+              ? "Final pause..."
+              : phase === "final-cards" || phase === "beat"
+                ? `Finalizing (${dealtCount}/${totalCards})...`
+                : phase === "dealing"
+                  ? `Dealing (${dealtCount}/${totalCards})...`
+                  : lastResult
+                    ? "Reshuffle teams"
+                    : "Split teams"}
           </span>
         </button>
       </ModeTopBarControls>
@@ -130,7 +154,7 @@ export function TeamSplitterView({
 
         <div className="min-h-[44px] text-center">
           <AnimatePresence mode="wait">
-            {phase === "dealing" || phase === "suspense" ? (
+            {isAnimating ? (
               <motion.p
                 key={`ts-${phase}`}
                 initial={{ opacity: 0, y: 4 }}
@@ -140,8 +164,12 @@ export function TeamSplitterView({
                 className="text-xs font-medium text-emerald-700 dark:text-emerald-400"
               >
                 {phase === "suspense"
-                  ? "Final card suspense..."
-                  : `Dealing card ${dealtCount} of ${totalCards}`}
+                  ? "Hold before dealing each team's last card..."
+                  : phase === "final-cards"
+                    ? `Dealing final cards (${dealtCount}/${totalCards})...`
+                    : phase === "beat"
+                      ? "Locking rosters..."
+                      : `Dealing card ${dealtCount} of ${totalCards}`}
               </motion.p>
             ) : phase === "complete" && lastResult ? (
               <motion.p

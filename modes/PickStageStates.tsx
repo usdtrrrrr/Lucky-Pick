@@ -1,23 +1,42 @@
 "use client";
 
-import { ArrowRight, Minimize2 } from "lucide-react";
+import { ArrowRight, FastForward, Minimize2 } from "lucide-react";
 import Link from "next/link";
-import { SoundToggle } from "@/components";
+import { DramaSelector, SoundToggle } from "@/components";
+import { Button } from "@/components/ui";
 
 export function PresentModeToolbar({
   onActionSlotChange,
   onExit,
+  isRunActive = false,
+  onSkipRun,
 }: {
   onActionSlotChange: (el: HTMLDivElement | null) => void;
   onExit: () => void;
+  isRunActive?: boolean;
+  onSkipRun?: () => void;
 }) {
   return (
     <div className="mb-3 flex w-full shrink-0 flex-wrap items-center justify-between gap-2">
-      <div
-        ref={onActionSlotChange}
-        className="arcade-action-slot flex flex-wrap items-center gap-2 shrink-0"
-      />
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div
+          ref={onActionSlotChange}
+          className="arcade-action-slot flex flex-wrap items-center gap-2 shrink-0"
+        />
+        {isRunActive && onSkipRun ? (
+          <Button
+            variant="gold"
+            size="sm"
+            onClick={onSkipRun}
+            title="Skip animation and show result (Space / Enter / Tap)"
+            icon={<FastForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          >
+            <span>Skip</span>
+          </Button>
+        ) : null}
+      </div>
       <div className="ml-auto flex items-center gap-2">
+        <DramaSelector />
         <SoundToggle />
         <button
           type="button"
@@ -95,5 +114,18 @@ export function InsufficientItemsStageState({
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </div>
+  );
+}
+
+export function StageSkipButton({ onSkip }: { onSkip: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSkip}
+      className="fixed right-5 bottom-14 z-30 inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-500 bg-zinc-950/90 px-3 py-1.5 font-display text-xs font-bold text-amber-300 shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+    >
+      <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>Skip (Space / Tap)</span>
+    </button>
   );
 }

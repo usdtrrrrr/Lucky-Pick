@@ -3,7 +3,7 @@
 import { RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useRef } from "react";
-import { useCelebration } from "@/hooks";
+import { useCelebration, useModePacingAudio } from "@/hooks";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
 import { DigitRollerControlsBar } from "./DigitRollerControlsBar";
@@ -45,7 +45,7 @@ export function DigitRollerView({
   const {
     isEligible, phase, noRepeats, setNoRepeats, drawnCount, remainingItems,
     isExhausted, idleSlotCount, activePlan, lockedCount, lastResult,
-    prefersReducedMotion, roll, resetSession,
+    prefersReducedMotion, roll, skipRoll, resetSession,
   } = useDigitRoller({
     pool,
     isRecording,
@@ -56,7 +56,17 @@ export function DigitRollerView({
     periodicTicks: false,
   });
 
-  const isBusy = phase === "rolling" || phase === "suspense" || isRecording;
+  const isRunning = phase === "rolling" || phase === "suspense" || phase === "beat";
+  const { markSkipped } = useModePacingAudio("digit-roller", isRunning, {
+    skipTickCues: true,
+  });
+
+  const handleSkip = useCallback(() => {
+    markSkipped();
+    skipRoll();
+  }, [markSkipped, skipRoll]);
+
+  const isBusy = isRunning || isRecording;
   const winningItem = lastResult?.selectedItems[0] ?? null;
 
   if (!isEligible) {
@@ -68,6 +78,7 @@ export function DigitRollerView({
       <DigitRollerControlsBar
         phase={phase}
         isBusy={isBusy}
+        isRunning={isRunning && !isRecording}
         isExhausted={isExhausted}
         hasLastResult={Boolean(lastResult)}
         noRepeats={noRepeats}
@@ -75,6 +86,7 @@ export function DigitRollerView({
         drawnCount={drawnCount}
         hasActivePlan={Boolean(activePlan)}
         onRoll={roll}
+        onSkip={handleSkip}
         onReset={resetSession}
       />
 
@@ -120,7 +132,7 @@ export function DigitRollerView({
 
         <div className="min-h-[52px] text-center">
           <AnimatePresence mode="wait">
-            {phase === "rolling" || phase === "suspense" ? (
+            {phase === "rolling" || phase === "suspense" || phase === "beat" ? (
               <motion.div
                 key={`dr-${phase}`}
                 initial={{ opacity: 0, y: 4 }}
@@ -130,9 +142,11 @@ export function DigitRollerView({
                 className="space-y-1"
               >
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  {phase === "suspense"
-                    ? "Holding before final digit..."
-                    : "Flipping digits left to right"}
+                  {phase === "beat"
+                    ? "All digits locked..."
+                    : phase === "suspense"
+                      ? "Final digit crawling through neighbors..."
+                      : "Flipping digits left to right"}
                 </p>
                 <p className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                   {lockedCount} of {activePlan?.slots.length ?? 0} locked

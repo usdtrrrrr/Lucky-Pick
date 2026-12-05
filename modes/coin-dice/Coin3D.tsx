@@ -1,10 +1,11 @@
-// modes/coin-dice/Coin3D.tsx — CSS 3D embossed gold coin with edge ridges, laurel crest face art, and shine sweep
+// modes/coin-dice/Coin3D.tsx — CSS 3D embossed gold coin with drama-scaled toss, bounce, damped wobble, and shine sweep
 "use client";
 
 import { motion } from "motion/react";
 import { getSeededArtVariation } from "@/lib/art";
 import type { DieFaceSpec } from "./coin-dice.logic";
-import type { CoinDicePhase } from "./useCoinDice";
+import type { CoinDicePhase } from "./coin-dice-pacing";
+import type { CoinDicePhaseDurations } from "./useCoinDice";
 
 interface Coin3DProps {
   faces: DieFaceSpec[];
@@ -12,6 +13,7 @@ interface Coin3DProps {
   rotateY: number;
   rotateZ: number;
   phase: CoinDicePhase;
+  phaseDurations?: CoinDicePhaseDurations;
   winningFaceIndex: number | null;
   prefersReducedMotion: boolean;
 }
@@ -24,25 +26,42 @@ export function Coin3D({
   rotateY,
   rotateZ,
   phase,
+  phaseDurations = { tossMs: 1800, bouncesMs: 1400, finalWobbleMs: 2200 },
   winningFaceIndex,
   prefersReducedMotion,
 }: Coin3DProps) {
   const heads = faces[0];
   const tails = faces[1];
-  const duration =
-    prefersReducedMotion ? 0.01 : phase === "tumbling" ? 1.22 : 0.65;
+  const duration = prefersReducedMotion
+    ? 0.01
+    : phase === "tumbling"
+      ? Math.max(0.25, phaseDurations.tossMs / 1000)
+      : phase === "bouncing"
+        ? Math.max(0.2, phaseDurations.bouncesMs / 1000)
+        : phase === "wobbling"
+          ? Math.max(0.25, phaseDurations.finalWobbleMs / 1000)
+          : 0.25;
+
+  const wobbleRotateZ =
+    phase === "wobbling" && !prefersReducedMotion
+      ? [-7, 5.5, -3.5, 2, -0.8, 0]
+      : rotateZ;
 
   return (
     <div className="flex h-44 items-center justify-center [perspective:900px]">
       <motion.div
-        animate={{ rotateX, rotateY, rotateZ }}
+        animate={{ rotateX, rotateY, rotateZ: wobbleRotateZ }}
         transition={{
           duration,
-          ease: phase === "tumbling" ? [0.22, 0.72, 0.25, 1] : [0.22, 1, 0.36, 1],
+          ease:
+            phase === "tumbling"
+              ? [0.22, 0.72, 0.25, 1]
+              : phase === "wobbling"
+                ? [0.08, 0.85, 0.2, 1]
+                : [0.22, 1, 0.36, 1],
         }}
         className="lp-coin-3d relative h-36 w-36 [transform-style:preserve-3d]"
       >
-        {/* Embossed milled gold coin edge slices */}
         {EDGE_SLICES.map((zPx) => (
           <div
             key={`edge-${zPx}`}
@@ -69,12 +88,10 @@ export function Coin3D({
                     : "border-amber-400 bg-gradient-to-br from-yellow-200 via-amber-300 to-amber-500 text-amber-950"
               }`}
             >
-              {/* Shine sweep */}
               {!prefersReducedMotion && (phase === "settled" || phase === "wobbling") ? (
                 <span aria-hidden="true" className="lp-shimmer-sweep" />
               ) : null}
 
-              {/* Engraved inner laurel & star crest SVG */}
               <svg
                 viewBox="0 0 100 100"
                 aria-hidden="true"

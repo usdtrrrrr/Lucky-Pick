@@ -12,9 +12,10 @@ interface SlotReelColumnProps {
   spinRound: number;
   phase: SlotMachinePhase;
   isSettled: boolean;
+  isTeasing: boolean;
+  isSkipped: boolean;
   detail: ArtDetailLevel;
   prefersReducedMotion: boolean;
-  onReelComplete: (completedRound: number, reelIndex: number) => void;
 }
 
 export function SlotReelColumn({
@@ -22,15 +23,18 @@ export function SlotReelColumn({
   spinRound,
   phase,
   isSettled,
+  isTeasing,
+  isSkipped,
   detail,
   prefersReducedMotion,
-  onReelComplete,
 }: SlotReelColumnProps) {
   const isLockedWinner =
-    (phase === "spinning" && isSettled) || phase === "revealed";
+    ((phase === "spinning" || phase === "beat") && isSettled) ||
+    phase === "revealed";
   const isActivelySpinning =
-    phase === "spinning" && !isSettled && !prefersReducedMotion;
+    phase === "spinning" && !isSettled && !prefersReducedMotion && !isSkipped;
   const isFull = detail === "full";
+  const isFinalCrawlReel = reel.reelIndex === 2;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -38,7 +42,9 @@ export function SlotReelColumn({
         className={`relative h-[192px] overflow-hidden rounded-xl border-2 bg-gradient-to-b from-zinc-200 via-white to-zinc-200 shadow-inner transition-colors duration-200 dark:from-zinc-900 dark:via-zinc-800 dark:to-zinc-900 ${
           isLockedWinner
             ? "border-amber-400 ring-2 ring-amber-400/40"
-            : "border-zinc-500 dark:border-zinc-600"
+            : isTeasing
+              ? "border-rose-400 ring-2 ring-rose-400/50"
+              : "border-zinc-500 dark:border-zinc-600"
         }`}
       >
         {/* Center payline highlight lens */}
@@ -47,7 +53,9 @@ export function SlotReelColumn({
           className={`pointer-events-none absolute inset-x-0 top-16 z-20 h-16 border-y-2 transition-colors duration-200 ${
             isLockedWinner
               ? "border-amber-500/80 bg-amber-300/15 dark:border-amber-400/75 dark:bg-amber-400/10"
-              : "border-zinc-400/70 bg-white/25 dark:border-zinc-600/70 dark:bg-white/5"
+              : isTeasing
+                ? "border-rose-400/85 bg-rose-400/15"
+                : "border-zinc-400/70 bg-white/25 dark:border-zinc-600/70 dark:bg-white/5"
           }`}
         />
 
@@ -68,7 +76,7 @@ export function SlotReelColumn({
         />
 
         {/* Subtle motion blur streaks while spinning */}
-        {isActivelySpinning ? (
+        {isActivelySpinning && !isTeasing ? (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-amber-300/10 via-white/25 to-amber-300/10 backdrop-blur-[0.6px]"
@@ -77,18 +85,20 @@ export function SlotReelColumn({
 
         <motion.div
           key={`${spinRound}-${reel.reelIndex}`}
-          initial={{ y: reel.startY }}
+          initial={{ y: isSkipped ? reel.targetY : reel.startY }}
           animate={{ y: reel.targetY }}
           transition={
-            prefersReducedMotion || spinRound === 0
+            prefersReducedMotion || spinRound === 0 || isSkipped
               ? { duration: 0.01 }
               : {
+                  delay: reel.startDelaySeconds,
                   duration: reel.durationSeconds,
-                  ease: [0.12, 0.85, 0.22, 1],
+                  ease: isFinalCrawlReel
+                    ? [0.04, 0.96, 0.14, 1]
+                    : [0.14, 0.88, 0.24, 1],
                 }
           }
-          onAnimationComplete={() => onReelComplete(spinRound, reel.reelIndex)}
-          className={`flex flex-col ${isActivelySpinning ? "blur-[0.5px]" : ""}`}
+          className={`flex flex-col ${isActivelySpinning && !isTeasing ? "blur-[0.5px]" : ""}`}
         >
           {reel.strip.map((item, idx) => {
             const isLandingRow = idx === reel.targetIndex && isLockedWinner;

@@ -10,7 +10,7 @@ import {
 } from "./duck-race.logic";
 
 interface DuckPhotoFinishBannerProps {
-  phase: "ready" | "countdown" | "racing" | "photo-finish" | "finished";
+  phase: "ready" | "countdown" | "racing" | "photo-finish" | "reveal-beat" | "finished";
   activeCommentary: RaceCommentaryEvent | null;
   isSlowMotion: boolean;
   isPhotoFinish: boolean;

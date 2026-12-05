@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 interface ClawArmArtProps {
   clawXPercent: number;
   cableDropPx: number;
+  moveDurationSec?: number;
   prongsOpen: boolean;
   isWobbling: boolean;
   prefersReducedMotion: boolean;
@@ -15,6 +16,7 @@ interface ClawArmArtProps {
 export function ClawArmArt({
   clawXPercent,
   cableDropPx,
+  moveDurationSec = 0.48,
   prongsOpen,
   isWobbling,
   prefersReducedMotion,
@@ -26,7 +28,7 @@ export function ClawArmArt({
       transition={
         prefersReducedMotion
           ? { duration: 0.01 }
-          : { duration: 0.48, ease: [0.25, 0.85, 0.3, 1] }
+          : { duration: moveDurationSec, ease: [0.25, 0.85, 0.3, 1] }
       }
       className="absolute top-1 z-20 -translate-x-1/2"
     >
@@ -41,7 +43,7 @@ export function ClawArmArt({
         transition={
           prefersReducedMotion
             ? { duration: 0.01 }
-            : { duration: 0.46, ease: [0.16, 1, 0.3, 1] }
+            : { duration: moveDurationSec, ease: [0.16, 1, 0.3, 1] }
         }
         className="mx-auto w-1 bg-gradient-to-r from-zinc-400 via-zinc-200 to-zinc-500"
       />

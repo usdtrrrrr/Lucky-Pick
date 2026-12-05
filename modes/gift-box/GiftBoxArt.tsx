@@ -1,22 +1,23 @@
-// modes/gift-box/GiftBoxArt.tsx — Seeded gift box SVG with paper patterns, satin ribbon bows, lid pop, rays, and sparkles
+// modes/gift-box/GiftBoxArt.tsx — Seeded gift box SVG with building shake, taut pre-pop pause, lid pop + rays, and rising prize card
 "use client";
 
 import { motion } from "motion/react";
 import { getSeededArtVariation } from "@/lib/art";
 import type { ArtDetailLevel } from "@/types";
-import type { GiftBoxRarityTier } from "./gift-box.logic";
+import type { GiftBoxRarityTier, GiftBoxSlot } from "./gift-box.logic";
 
 interface GiftBoxArtProps {
   seedId: string;
   boxNumber: number;
   detail?: ArtDetailLevel;
-  boxState?: "sealed" | "shaking" | "opening" | "opened";
+  boxState?: GiftBoxSlot["state"];
   tier?: GiftBoxRarityTier | null;
   prizeLabel?: string;
   sizePx?: number;
+  shakeDurationMs?: number;
+  lidPopDurationMs?: number;
+  prizeRiseDurationMs?: number;
   prefersReducedMotion?: boolean;
-  onShakeComplete?: () => void;
-  onRevealComplete?: () => void;
 }
 
 const RAY_ANGLES = [-55, -28, 0, 28, 55];
@@ -29,31 +30,41 @@ export function GiftBoxArt({
   tier = null,
   prizeLabel,
   sizePx = 82,
+  shakeDurationMs = 1600,
+  lidPopDurationMs = 1500,
+  prizeRiseDurationMs = 1400,
   prefersReducedMotion = false,
-  onShakeComplete,
-  onRevealComplete,
 }: GiftBoxArtProps) {
   const { palette, patternIndex } = getSeededArtVariation(seedId);
   const sanId = seedId.replace(/[^a-zA-Z0-9_-]/g, "");
   const isFull = detail === "full";
   const isShaking = boxState === "shaking";
+  const isPrePop = boxState === "pre-pop";
   const isOpening = boxState === "opening";
-  const isOpen = isOpening || boxState === "opened";
+  const isRising = boxState === "rising";
+  const isOpen = isOpening || isRising || boxState === "opened";
+  const isPrizeVisible = isRising || boxState === "opened";
   const isLegendary = tier === "Legendary";
   const patId = `gift-pat-${sanId}-${detail}`;
 
   return (
     <div className="relative flex flex-col items-center justify-center">
-      {/* Light rays & sparkles when opened */}
       {isOpen ? (
         <motion.svg
           width={sizePx * 1.45}
           height={sizePx * 0.9}
           viewBox="0 0 120 74"
           aria-hidden="true"
-          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.55 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3 }}
+          transition={
+            prefersReducedMotion
+              ? { duration: 0.01 }
+              : {
+                  duration: Math.max(0.28, (lidPopDurationMs * 0.85) / 1000),
+                  ease: [0.16, 1, 0.3, 1],
+                }
+          }
           className="pointer-events-none absolute -top-5 z-0 overflow-visible"
         >
           {RAY_ANGLES.map((deg) => (
@@ -62,12 +73,15 @@ export function GiftBoxArt({
               points="60,64 52,6 68,6"
               transform={`rotate(${deg} 60 64)`}
               fill={isLegendary ? "#fbbf24" : palette.accent}
-              fillOpacity={isLegendary ? 0.34 : 0.2}
+              fillOpacity={isLegendary ? 0.36 : 0.22}
             />
           ))}
           <circle cx="24" cy="24" r="2.2" fill={isLegendary ? "#fde047" : "#ffffff"} />
           <circle cx="96" cy="22" r="2.4" fill={isLegendary ? "#fde047" : "#ffffff"} />
-          <polygon points="60,4 62,10 68,12 62,14 60,20 58,14 52,12 58,10" fill={isLegendary ? "#fbbf24" : palette.highlight} />
+          <polygon
+            points="60,4 62,10 68,12 62,14 60,20 58,14 52,12 58,10"
+            fill={isLegendary ? "#fbbf24" : palette.highlight}
+          />
         </motion.svg>
       ) : null}
 
@@ -79,15 +93,19 @@ export function GiftBoxArt({
         animate={
           isShaking && !prefersReducedMotion
             ? {
-                x: [0, -5, 5, -4, 4, -2, 0],
-                rotate: [0, -3.5, 3.5, -2.5, 2.5, -1, 0],
+                x: [0, -1.5, 1.5, -3, 3, -5, 5, -7, 7, -4, 4, 0],
+                rotate: [0, -1, 1, -2.5, 2.5, -4, 4, -5.5, 5.5, -3, 3, 0],
+                scale: [1, 1.01, 1.02, 1.04],
               }
-            : { x: 0, rotate: 0 }
+            : isPrePop && !prefersReducedMotion
+              ? { x: 0, rotate: 0, scale: 1.06 }
+              : { x: 0, rotate: 0, scale: 1 }
         }
-        transition={{ duration: 0.44, ease: "easeInOut" }}
-        onAnimationComplete={() => {
-          if (isShaking) onShakeComplete?.();
-        }}
+        transition={
+          isShaking && !prefersReducedMotion
+            ? { duration: Math.max(0.25, shakeDurationMs / 1000), ease: "easeIn" }
+            : { duration: 0.16, ease: "easeOut" }
+        }
         className="relative z-10 overflow-visible drop-shadow-xs"
       >
         <defs>
@@ -105,7 +123,6 @@ export function GiftBoxArt({
           </pattern>
         </defs>
 
-        {/* Box base */}
         <rect
           x="14"
           y="33"
@@ -116,11 +133,9 @@ export function GiftBoxArt({
           stroke={palette.ink}
           strokeWidth="1.5"
         />
-        {/* Vertical & horizontal satin ribbons on base */}
         <rect x="35" y="33" width="10" height="38" fill={palette.accent} stroke={palette.ink} strokeWidth="0.9" />
         <rect x="14" y="48" width="52" height="8" fill={palette.accent} fillOpacity="0.9" />
 
-        {/* Box number badge when sealed/simple */}
         {!isOpen || !isFull ? (
           <g>
             <rect
@@ -148,7 +163,6 @@ export function GiftBoxArt({
           </g>
         ) : null}
 
-        {/* Pop-off Lid + Satin Bow */}
         <motion.g
           animate={
             isOpen && !prefersReducedMotion
@@ -157,9 +171,13 @@ export function GiftBoxArt({
                 ? { opacity: 0 }
                 : { y: 0, x: 0, rotate: 0, opacity: 1 }
           }
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          transition={{
+            duration: prefersReducedMotion
+              ? 0.01
+              : Math.min(0.65, Math.max(0.24, lidPopDurationMs / 2200)),
+            ease: [0.16, 1, 0.3, 1],
+          }}
         >
-          {/* Bow loops */}
           <path
             d="M40 24 C29 11 20 18 29 24 C34 26 38 25 40 24 Z"
             fill={palette.accent}
@@ -172,7 +190,6 @@ export function GiftBoxArt({
             stroke={palette.ink}
             strokeWidth="1.1"
           />
-          {/* Overhanging lid */}
           <rect
             x="10"
             y="24"
@@ -188,19 +205,18 @@ export function GiftBoxArt({
         </motion.g>
       </motion.svg>
 
-      {/* Rising prize card on reveal */}
-      {isOpen && isFull && prizeLabel ? (
+      {isPrizeVisible && isFull && prizeLabel ? (
         <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18, scale: 0.9 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.72 }}
           animate={{ opacity: 1, y: -4, scale: 1 }}
           transition={
             prefersReducedMotion
               ? { duration: 0.01 }
-              : { duration: 0.38, delay: 0.08, ease: [0.16, 1, 0.3, 1] }
+              : {
+                  duration: Math.max(0.25, prizeRiseDurationMs / 1000),
+                  ease: [0.08, 0.85, 0.2, 1],
+                }
           }
-          onAnimationComplete={() => {
-            if (isOpening) onRevealComplete?.();
-          }}
           className={`relative z-20 -mt-12 max-w-[140px] rounded-lg border-2 bg-white/95 px-2.5 py-1.5 text-center shadow-md dark:bg-zinc-950/95 ${
             isLegendary
               ? "border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.6)]"

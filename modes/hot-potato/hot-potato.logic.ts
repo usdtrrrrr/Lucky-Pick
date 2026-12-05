@@ -1,5 +1,7 @@
-// modes/hot-potato/hot-potato.logic.ts — All-item Hot Potato draw and accelerating pass planner
+// modes/hot-potato/hot-potato.logic.ts — All-item Hot Potato draw and paced pass planner
+import { DEFAULT_DRAMA_LEVEL, type DramaLevel } from "@/lib/pacing";
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
+import { computeHotPotatoPacingSchedule } from "./hot-potato-pacing";
 
 export const HOT_POTATO_MODE_ID = "hot-potato";
 
@@ -17,6 +19,7 @@ export interface HotPotatoPassStep {
   itemId: string;
   delayMs: number;
   fuseRemaining: number;
+  isFinalPhase: boolean;
 }
 
 export interface HotPotatoPlan {
@@ -24,6 +27,9 @@ export interface HotPotatoPlan {
   seats: HotPotatoSeat[];
   targetSeatIndex: number;
   passes: HotPotatoPassStep[];
+  preExplosionHoldMs: number;
+  explosionBeatMs: number;
+  totalDurationMs: number;
 }
 
 export function getHotPotatoWeight(item: PoolItem): number {
@@ -130,26 +136,36 @@ export function runHotPotato(
 
 export function createHotPotatoPlan(
   pool: Pool,
-  rng: () => number = secureRandomUnit
+  rng: () => number = secureRandomUnit,
+  dramaLevel: DramaLevel = DEFAULT_DRAMA_LEVEL,
+  reducedMotion = false
 ): HotPotatoPlan {
   const result = runHotPotato(pool, undefined, rng);
   const victim = result.selectedItems[0];
   const seats = buildHotPotatoSeats(pool.items);
   const targetSeatIndex = Math.max(0, seats.findIndex((seat) => seat.item.id === victim.id));
-  const totalPasses = Math.max(14, Math.min(26, seats.length + 8));
+
+  const schedule = computeHotPotatoPacingSchedule(
+    dramaLevel,
+    reducedMotion,
+    rng
+  );
+  const intervals = schedule.allIntervalsMs;
+  const stepCount = intervals.length + 1;
+  const finalPhaseStartIdx = Math.max(0, stepCount - 3);
   const startSeatIndex = Math.floor(Math.min(0.999999, Math.max(0, rng())) * seats.length);
 
   const passes: HotPotatoPassStep[] = [];
   let currentSeat = startSeatIndex;
 
-  for (let i = 0; i < totalPasses; i++) {
-    const isLast = i === totalPasses - 1;
+  for (let i = 0; i < stepCount; i++) {
+    const isLast = i === stepCount - 1;
     if (isLast) {
       currentSeat = targetSeatIndex;
     } else if (i > 0) {
       const candidates: number[] = [];
       for (let s = 0; s < seats.length; s++) {
-        if (s !== currentSeat && !(i === totalPasses - 2 && s === targetSeatIndex)) {
+        if (s !== currentSeat && !(i === stepCount - 2 && s === targetSeatIndex)) {
           candidates.push(s);
         }
       }
@@ -160,18 +176,27 @@ export function createHotPotatoPlan(
           : fallback;
     }
 
-    const progress = i / Math.max(1, totalPasses - 1);
-    const delayMs = Math.round(390 - 295 * Math.pow(progress, 1.35));
-    const fuseRemaining = Math.max(0, 1 - progress);
+    // Keep visual fuse length hidden by flickering unpredictably rather than linearly ticking to zero
+    const maskedFuse = 0.56 + Math.sin((i + 1) * 2.13) * 0.16;
+    const delayMs = isLast ? schedule.preExplosionHoldMs : (intervals[i] ?? 0);
 
     passes.push({
       stepIndex: i,
       seatIndex: currentSeat,
       itemId: seats[currentSeat].item.id,
       delayMs,
-      fuseRemaining,
+      fuseRemaining: maskedFuse,
+      isFinalPhase: i >= finalPhaseStartIdx,
     });
   }
 
-  return { result, seats, targetSeatIndex, passes };
+  return {
+    result,
+    seats,
+    targetSeatIndex,
+    passes,
+    preExplosionHoldMs: schedule.preExplosionHoldMs,
+    explosionBeatMs: schedule.explosionBeatMs,
+    totalDurationMs: schedule.totalMs,
+  };
 }

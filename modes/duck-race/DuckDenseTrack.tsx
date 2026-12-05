@@ -12,6 +12,7 @@ import {
   splitLanesIntoPonds,
 } from "./duck-pond-layout";
 import { DuckPondColumn } from "./DuckPondColumn";
+import type { CountdownStepValue } from "./duck-race-pacing";
 import type { DuckRacePhase } from "./useDuckRace";
 
 interface DuckDenseTrackProps {
@@ -21,7 +22,7 @@ interface DuckDenseTrackProps {
   leaderId: string | null;
   rankings: DuckLane[];
   phase: DuckRacePhase;
-  countdown: 3 | 2 | 1 | null;
+  countdown: CountdownStepValue | null;
   isPhotoFinish: boolean;
   winningItemId: string | null;
   prefersReducedMotion: boolean;
@@ -67,9 +68,9 @@ export function DuckDenseTrack({
         >
           <motion.div
             animate={{
-              scale: isPhotoFinish && !prefersReducedMotion ? 1.015 : 1,
+              scale: isPhotoFinish && !prefersReducedMotion ? 1.03 : 1,
             }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             data-pond-count={layout.pondCount}
             className={`grid w-full items-center will-change-transform ${
               layout.pondCount === 2 ? "grid-cols-2 gap-3" : "grid-cols-1"
@@ -102,8 +103,14 @@ export function DuckDenseTrack({
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-zinc-950/20 backdrop-blur-[1px]"
             >
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-zinc-200 bg-white font-mono text-4xl font-semibold tabular-nums text-zinc-950 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50">
-                {countdown}
+              <span
+                className={`flex h-20 w-20 items-center justify-center rounded-full border font-mono font-bold tabular-nums shadow-sm ${
+                  countdown === "GO"
+                    ? "border-emerald-400 bg-emerald-500 text-2xl tracking-wider text-zinc-950"
+                    : "border-zinc-200 bg-white text-4xl text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                }`}
+              >
+                {countdown === "GO" ? "GO!" : countdown}
               </span>
             </motion.div>
           ) : null}

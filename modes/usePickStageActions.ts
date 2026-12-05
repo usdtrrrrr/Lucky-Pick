@@ -22,37 +22,66 @@ export function usePickStageActions({
   const [stageResetKey, setStageResetKey] = useState(0);
   const [autoRunToken, setAutoRunToken] = useState(0);
   const modalTimerRef = useRef<number | null>(null);
+  const pendingModalResultRef = useRef<ModePickResult | null>(null);
+  const flushNextModalRef = useRef(false);
 
   const clearPendingModalTimer = useCallback(() => {
     if (modalTimerRef.current !== null) {
       window.clearTimeout(modalTimerRef.current);
       modalTimerRef.current = null;
     }
+    pendingModalResultRef.current = null;
   }, []);
 
   useEffect(() => clearPendingModalTimer, [clearPendingModalTimer]);
 
   const dismissResultModal = useCallback(() => {
+    flushNextModalRef.current = false;
     clearPendingModalTimer();
     setModalResult(null);
   }, [clearPendingModalTimer]);
 
+  const flushPendingModal = useCallback(() => {
+    const pending = pendingModalResultRef.current;
+    if (!pending) {
+      flushNextModalRef.current = true;
+      return;
+    }
+    clearPendingModalTimer();
+    setModalResult(pending);
+  }, [clearPendingModalTimer]);
+
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
+      flushNextModalRef.current = false;
       await recordPick(result);
       clearPendingModalTimer();
-      modalTimerRef.current = window.setTimeout(
-        () => {
-          modalTimerRef.current = null;
-          setModalResult(result);
-        },
-        prefersReducedMotion ? 100 : 600
-      );
+      const baseDelayMs = prefersReducedMotion ? 100 : 600;
+      const delayMs = flushNextModalRef.current
+        ? 0
+        : typeof result.presentationDelayMs === "number" &&
+            Number.isFinite(result.presentationDelayMs)
+          ? Math.max(0, result.presentationDelayMs)
+          : baseDelayMs;
+
+      if (delayMs === 0) {
+        flushNextModalRef.current = false;
+        setModalResult(result);
+        return;
+      }
+
+      pendingModalResultRef.current = result;
+      modalTimerRef.current = window.setTimeout(() => {
+        modalTimerRef.current = null;
+        pendingModalResultRef.current = null;
+        setModalResult(result);
+      }, delayMs);
     },
     [clearPendingModalTimer, prefersReducedMotion, recordPick]
   );
 
   const handlePickAgain = useCallback(() => {
+    flushNextModalRef.current = false;
     clearPendingModalTimer();
     setModalResult(null);
     setAutoRunToken((prev) => prev + 1);
@@ -63,6 +92,7 @@ export function usePickStageActions({
       if (activePool && itemIds.length > 0) {
         excludePoolItems(activePool.id, itemIds);
       }
+      flushNextModalRef.current = false;
       clearPendingModalTimer();
       setModalResult(null);
       setAutoRunToken((prev) => prev + 1);
@@ -75,6 +105,7 @@ export function usePickStageActions({
       if (!activePool || itemIds.length === 0) return;
       const removed = await deleteItemsFromPool(activePool.id, itemIds);
       if (removed) {
+        flushNextModalRef.current = false;
         clearPendingModalTimer();
         setModalResult(null);
         setStageResetKey((prev) => prev + 1);
@@ -88,6 +119,7 @@ export function usePickStageActions({
     stageResetKey,
     autoRunToken,
     dismissResultModal,
+    flushPendingModal,
     handlePickComplete,
     handlePickAgain,
     handleRemoveAndPickAgain,

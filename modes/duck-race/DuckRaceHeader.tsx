@@ -1,19 +1,22 @@
-// modes/duck-race/DuckRaceHeader.tsx — Top bar action button for starting or re-running Duck Race
+// modes/duck-race/DuckRaceHeader.tsx — Top bar action and Skip control for Duck Race
 "use client";
 
 import { Play, RotateCcw } from "lucide-react";
 import { ModeTopBarControls } from "@/components";
 import type { ModePickResult } from "@/types";
+import type { CountdownStepValue } from "./duck-race-pacing";
 import type { DuckRacePhase } from "./useDuckRace";
 
 interface DuckRaceHeaderProps {
   itemCount: number;
   phase: DuckRacePhase;
-  countdown: 3 | 2 | 1 | null;
+  countdown: CountdownStepValue | null;
   isSlowMotion: boolean;
   isBusy: boolean;
+  isRunning: boolean;
   lastResult: ModePickResult | null;
   onStartRace: () => void;
+  onSkip: () => void;
 }
 
 export function DuckRaceHeader({
@@ -22,13 +25,17 @@ export function DuckRaceHeader({
   countdown,
   isSlowMotion,
   isBusy,
+  isRunning,
   lastResult,
   onStartRace,
+  onSkip,
 }: DuckRaceHeaderProps) {
   return (
     <ModeTopBarControls
       onPrimaryAction={onStartRace}
       primaryDisabled={itemCount < 2 || isBusy}
+      isRunning={isRunning}
+      onSkip={onSkip}
     >
       <button
         type="button"
@@ -43,13 +50,15 @@ export function DuckRaceHeader({
         )}
         <span>
           {phase === "countdown"
-            ? `Starting in ${countdown ?? 1}...`
+            ? countdown === "GO"
+              ? "GO!"
+              : `Starting in ${countdown ?? 1}...`
             : phase === "racing"
               ? isSlowMotion
-                ? "Photo finish..."
+                ? "Final 10%..."
                 : "Racing..."
-              : phase === "photo-finish"
-                ? "Checking tape..."
+              : phase === "photo-finish" || phase === "reveal-beat"
+                ? "Photo finish..."
                 : lastResult
                   ? "Race again"
                   : "Start race"}

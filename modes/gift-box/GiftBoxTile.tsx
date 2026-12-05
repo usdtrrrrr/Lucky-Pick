@@ -1,20 +1,19 @@
-// modes/gift-box/GiftBoxTile.tsx — Gift box tile integrating GiftBoxArt and rarity glow while preserving unboxing flow
+// modes/gift-box/GiftBoxTile.tsx — Gift box tile integrating GiftBoxArt and rarity glow under drama-scaled pacing
 "use client";
 
 import type { GiftBoxRarityTier, GiftBoxSlot } from "./gift-box.logic";
+import type { GiftBoxPhaseDurations } from "./useGiftBox";
 import { GiftBoxArt } from "./GiftBoxArt";
 
 interface GiftBoxTileProps {
   box: GiftBoxSlot;
-  round: number;
   tier: GiftBoxRarityTier | null;
   oddsPercent: number | null;
+  phaseDurations: GiftBoxPhaseDurations;
   disabled: boolean;
   isDimmed: boolean;
   prefersReducedMotion: boolean;
   onSelect: (slotId: string) => void;
-  onShakeComplete: (slotId: string, round: number) => void;
-  onRevealComplete: (slotId: string, round: number) => void;
 }
 
 const TIER_TEXT_CLASSES: Record<GiftBoxRarityTier, string> = {
@@ -26,19 +25,18 @@ const TIER_TEXT_CLASSES: Record<GiftBoxRarityTier, string> = {
 
 export function GiftBoxTile({
   box,
-  round,
   tier,
   oddsPercent,
+  phaseDurations,
   disabled,
   isDimmed,
   prefersReducedMotion,
   onSelect,
-  onShakeComplete,
-  onRevealComplete,
 }: GiftBoxTileProps) {
   const boxLabel = String(box.boxNumber).padStart(2, "0");
-  const isShaking = box.state === "shaking";
-  const isOpen = box.state === "opening" || box.state === "opened";
+  const isShaking = box.state === "shaking" || box.state === "pre-pop";
+  const isOpen =
+    box.state === "opening" || box.state === "rising" || box.state === "opened";
   const prize = box.revealedItem;
   const isLegendary = isOpen && tier === "Legendary";
 
@@ -79,19 +77,20 @@ export function GiftBoxTile({
           tier={tier}
           prizeLabel={prize?.label}
           sizePx={78}
+          shakeDurationMs={phaseDurations.shakeMs}
+          lidPopDurationMs={phaseDurations.lidPopMs}
+          prizeRiseDurationMs={phaseDurations.prizeRiseMs}
           prefersReducedMotion={prefersReducedMotion}
-          onShakeComplete={() => onShakeComplete(box.slotId, round)}
-          onRevealComplete={() => onRevealComplete(box.slotId, round)}
         />
       </div>
 
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-          {isOpen && oddsPercent !== null
+          {box.state === "opened" && oddsPercent !== null
             ? `${oddsPercent.toFixed(1)}% odds`
             : "Tap to unbox"}
         </span>
-        {isOpen && tier ? (
+        {box.state === "opened" && tier ? (
           <span className={`font-semibold ${TIER_TEXT_CLASSES[tier]}`}>
             {tier}
           </span>

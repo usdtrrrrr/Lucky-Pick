@@ -8,7 +8,7 @@ export interface GiftBoxSlot {
   slotId: string;
   boxNumber: number;
   deckOrder: number;
-  state: "sealed" | "shaking" | "opening" | "opened";
+  state: "sealed" | "shaking" | "pre-pop" | "opening" | "rising" | "opened";
   revealedItem: PoolItem | null;
 }
 
