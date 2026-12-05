@@ -50,7 +50,7 @@ report/             Timestamped build, audit, and verification reports
 - **Interfaces & Contracts:** `kebab-case.interface.ts` (e.g., `lib/repositories/repository.interface.ts`).
 - **Concrete Adapters / Utilities:** `kebab-case.ts` (e.g., `lib/repositories/json-pool.repository.ts`, `lib/auth/stub-auth.ts`).
 - **Mock Seed Files:** `kebab-case.mock.json` (e.g., `data/pools.mock.json`).
-- **Report Files:** All report files in `report/` must use timestamp-first naming: `YYYY-MM-DDTHH-mm-ssZ-<name>.md` (e.g., `report/2026-12-03T06-13-39Z-plinko-mode-report.md`).
+- **Report Files:** All report files in `report/` must use timestamp-first naming: `YYYY-MM-DDTHH-mm-ssZ-<name>.md` (e.g., `report/2026-12-03T06-13-39Z-plinko-mode-report.md`). Every report must include the literal output of `git diff --stat` against the previous commit.
 - **Barrel Exports:** `index.ts` at each directory root (`components/`, `hooks/`, `modes/`, `types/`, `lib/auth/`, `lib/repositories/`).
 
 ### Imports & Path Aliases
@@ -95,3 +95,11 @@ All persistence goes through typed repository interfaces so the backing store ca
 - `types/auth.ts` defines the provider-agnostic `AuthProvider` interface (`getSession`, `getCurrentUser`, `signIn`, `signOut`, `onAuthStateChange`).
 - `lib/auth/stub-auth.ts` provides `StubAuthProvider`, a deterministic in-memory implementation for local scaffolding and testing.
 - `hooks/useAuth.ts` consumes `getAuthProvider()` strictly through the `AuthProvider` interface, keeping auth state management decoupled from any specific identity vendor.
+
+---
+
+## 6. Git Workflow & Reporting
+
+- **Commit After Each Task:** After completing each task (including verification and generating its report), commit all intended changes to git with a clear, descriptive commit message so every task maps cleanly to a commit in history.
+- **Report `git diff --stat` Requirement:** Every report in `report/` must include the literal output of `git diff --stat` against the previous commit (`git diff --stat` before committing or `git diff --stat HEAD~1` after committing the task changes).
+- **Ignored Artifacts:** Never force-add `node_modules/`, `.next/`, or local `.env*` files listed in `.gitignore`.
