@@ -10,8 +10,8 @@ import {
 import { buildShufflePlan } from "../lib/pick/shuffle-plan";
 import {
   createShowcaseCardDeck,
-  createShuffledCardDeck,
 } from "../modes/flip-card/flip-card.logic";
+
 import type { PoolItem } from "../types";
 
 console.log("=== FLIP CARD SHOWCASE & STAGE MACHINE VERIFICATION ===");

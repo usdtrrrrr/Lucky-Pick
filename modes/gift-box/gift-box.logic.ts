@@ -146,7 +146,77 @@ export function createSealedGiftBoxes(
   }));
 }
 
+export function createShowcaseGiftBoxes(
+  items: PoolItem[],
+  round = 1
+): GiftBoxSlot[] {
+  return items.map((item, position) => ({
+    slotId: `gift-r${round}-b${position}`,
+    boxNumber: position + 1,
+    deckOrder: position,
+    state: "opened",
+    revealedItem: item,
+  }));
+}
+
+export function createGiftHopPlan(
+  boxes: GiftBoxSlot[],
+  items: PoolItem[],
+  round: number,
+  columns: number,
+  reducedMotion: boolean
+) {
+  const nextBoxes = createSealedGiftBoxes(items, round);
+  return {
+    nextBoxes,
+    plan: {
+      slotIds: boxes.map((b) => b.slotId),
+      oldOrder: boxes.map((_, i) => i),
+      newOrder: nextBoxes.map((b) => b.deckOrder),
+      cellPositions: boxes.map((_, i) => ({
+        x: (i % columns) * 90,
+        y: Math.floor(i / columns) * 90,
+        width: 80,
+        height: 80,
+      })),
+      stageSize: { width: 800, height: 420 },
+      style: "hop" as const,
+      reducedMotion,
+    },
+  };
+}
+
+export function assignRemainingGiftItems(
+  boxes: GiftBoxSlot[],
+  items: PoolItem[],
+  winnerSlotId: string,
+  winnerItem: PoolItem,
+  rng?: () => number
+): Record<string, PoolItem> {
+  const remaining = [...items];
+  const winnerIdx = remaining.findIndex((item) => item.id === winnerItem.id);
+  if (winnerIdx >= 0) remaining.splice(winnerIdx, 1);
+
+  for (let i = remaining.length - 1; i > 0; i -= 1) {
+    const swapIdx = secureRandomInt(i + 1, rng);
+    const tmp = remaining[i];
+    remaining[i] = remaining[swapIdx];
+    remaining[swapIdx] = tmp;
+  }
+
+  const assigned: Record<string, PoolItem> = {};
+  let cursor = 0;
+  for (const box of boxes) {
+    if (box.slotId === winnerSlotId) continue;
+    const item = remaining[cursor];
+    if (item) assigned[box.slotId] = item;
+    cursor += 1;
+  }
+  return assigned;
+}
+
 export function runGiftBox(
+
   pool: Pool,
   _options?: ModeOptions,
   rng: () => number = secureRandomUnit

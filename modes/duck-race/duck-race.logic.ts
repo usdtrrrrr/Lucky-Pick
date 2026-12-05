@@ -1,4 +1,5 @@
 // modes/duck-race/duck-race.logic.ts — Core weighted draw, all-item lane builder, and dense lane layout math
+import type { DuckRaceSimulation } from "@/lib/pick/duck-route-generator";
 import type { ModeOptions, ModePickResult, Pool, PoolItem } from "@/types";
 
 export const DUCK_RACE_MODE_ID = "duck-race";
@@ -47,6 +48,7 @@ export interface DuckRacePlan {
   result: ModePickResult;
   lanes: DuckLane[];
   keyframes: RaceKeyframe[];
+  simulation?: DuckRaceSimulation;
   commentaryEvents: RaceCommentaryEvent[];
   leadChangesCount: number;
   runnerUpItem: PoolItem;
@@ -55,6 +57,9 @@ export interface DuckRacePlan {
 
 export interface RaceFrameSnapshot {
   positionsByItemId: Record<string, number>;
+  yByItemId: Record<string, number>;
+  speedsByItemId: Record<string, number>;
+  bumpingByItemId: Record<string, boolean>;
   rankings: DuckLane[];
   leaderId: string;
   activeCommentary: RaceCommentaryEvent;

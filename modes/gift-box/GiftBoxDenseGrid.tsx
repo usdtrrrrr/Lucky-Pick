@@ -1,10 +1,13 @@
-// modes/gift-box/GiftBoxDenseGrid.tsx — Self-fitting compact/dense gift-box grid with mini wrapped boxes and rarity reveal spotlight
+// modes/gift-box/GiftBoxDenseGrid.tsx — Self-fitting compact/dense gift-box grid with showcase tags, hop shuffle, and rarity reveal
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo } from "react";
+import { FittedTileName } from "@/components";
 import { useElementSize } from "@/hooks";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import type { PickFlowStage } from "@/lib/pick/pick-stage-machine";
+import type { ShufflePlan } from "@/lib/pick/shuffle-plan";
 import { computeTileGridLayout } from "@/lib/pick/tile-grid-layout";
 import type { ModePickResult, PoolItem } from "@/types";
 import {
@@ -12,12 +15,13 @@ import {
   type GiftBoxRarityTier,
   type GiftBoxSlot,
 } from "./gift-box.logic";
+import type { GiftBoxPhase, GiftBoxPhaseDurations } from "./gift-box.types";
 import { GiftBoxArt } from "./GiftBoxArt";
-import type { GiftBoxPhase, GiftBoxPhaseDurations } from "./useGiftBox";
 
 interface GiftBoxDenseGridProps {
   boxes: GiftBoxSlot[];
   round: number;
+  stage: PickFlowStage;
   phase: GiftBoxPhase;
   activeSlotId: string | null;
   phaseDurations: GiftBoxPhaseDurations;
@@ -26,6 +30,7 @@ interface GiftBoxDenseGridProps {
   lastResult: ModePickResult | null;
   isRecording: boolean;
   prefersReducedMotion: boolean;
+  shufflePlan?: ShufflePlan | null;
   onSelect: (slotId: string) => void;
 }
 
@@ -41,6 +46,7 @@ const TIER_BADGE_CLASSES: Record<GiftBoxRarityTier, string> = {
 export function GiftBoxDenseGrid({
   boxes,
   round,
+  stage,
   phase,
   activeSlotId,
   phaseDurations,
@@ -49,6 +55,7 @@ export function GiftBoxDenseGrid({
   lastResult,
   isRecording,
   prefersReducedMotion,
+  shufflePlan,
   onSelect,
 }: GiftBoxDenseGridProps) {
   const { ref, width, height } = useElementSize<HTMLDivElement>(880, 420);
@@ -72,9 +79,11 @@ export function GiftBoxDenseGrid({
   );
   const boxSvgSize = Math.max(
     30,
-    Math.min(82, Math.floor(Math.min(layout.tileWidth, layout.tileHeight) * 0.84))
+    Math.min(82, Math.floor(Math.min(layout.tileWidth, layout.tileHeight) * 0.76))
   );
   const isLegendaryWin = winningTier === "Legendary";
+  const isShowcase = stage === "showcase";
+  const isShuffle = stage === "shuffle";
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent p-3">
@@ -98,55 +107,88 @@ export function GiftBoxDenseGrid({
         >
           {boxes.map((box) => {
             const isOpen =
+              isShowcase ||
               box.state === "opening" ||
               box.state === "rising" ||
               box.state === "opened";
-            const isDimmed = phase !== "ready" && activeSlotId !== box.slotId;
+            const isDimmed = stage === "revealed" && phase !== "ready" && activeSlotId !== box.slotId;
             const prize = box.revealedItem;
+            const shuffleKeyframes = shufflePlan?.plansBySlotId[box.slotId]?.keyframes;
+
+            const motionAnimate = isShuffle && shuffleKeyframes && !prefersReducedMotion
+              ? {
+                  x: shuffleKeyframes.x,
+                  y: shuffleKeyframes.y,
+                  rotate: shuffleKeyframes.rotate,
+                  scale: shuffleKeyframes.scale,
+                }
+              : { x: 0, y: 0, rotate: 0, scale: 1 };
 
             return (
-              <button
+              <motion.div
                 key={box.slotId}
-                type="button"
-                onClick={() => onSelect(box.slotId)}
-                disabled={phase !== "ready" || isRecording}
-                aria-pressed={isOpen}
-                aria-label={
-                  isOpen && prize
-                    ? `Box ${box.boxNumber} opened: ${prize.label}`
-                    : `Open gift box ${box.boxNumber}`
+                animate={motionAnimate}
+                transition={
+                  isShuffle && shuffleKeyframes && !prefersReducedMotion
+                    ? { duration: 1.4, ease: "easeInOut" }
+                    : { duration: 0.2 }
                 }
-                className={`group relative flex h-full w-full items-center justify-center overflow-hidden rounded-lg border transition-[border-color,background-color,opacity,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 disabled:cursor-default ${
-                  isOpen
-                    ? "border-amber-400 bg-amber-50/90 dark:bg-amber-950/50"
-                    : "border-zinc-300/80 bg-white hover:not-disabled:scale-[1.03] hover:not-disabled:border-emerald-600 dark:border-zinc-700/80 dark:bg-zinc-900 dark:hover:not-disabled:border-emerald-400"
-                } ${isDimmed ? "opacity-35" : "opacity-100"}`}
+                className="h-full w-full"
               >
-                <GiftBoxArt
-                  seedId={box.slotId}
-                  boxNumber={box.boxNumber}
-                  detail="simple"
-                  boxState={box.state}
-                  tier={winningTier}
-                  sizePx={boxSvgSize}
-                  shakeDurationMs={phaseDurations.shakeMs}
-                  lidPopDurationMs={phaseDurations.lidPopMs}
-                  prizeRiseDurationMs={phaseDurations.prizeRiseMs}
-                  prefersReducedMotion={prefersReducedMotion}
-                />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onSelect(box.slotId)}
+                  disabled={stage !== "ready" || isRecording}
+                  aria-pressed={isOpen}
+                  aria-label={
+                    isOpen && prize
+                      ? `Box ${box.boxNumber}: ${prize.label}`
+                      : `Open gift box ${box.boxNumber}`
+                  }
+                  className={`group relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-lg border transition-[border-color,background-color,opacity,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-400 disabled:cursor-default ${
+                    isOpen
+                      ? "border-amber-400 bg-amber-50/90 dark:bg-amber-950/50"
+                      : "border-zinc-300/80 bg-white hover:not-disabled:scale-[1.03] hover:not-disabled:border-emerald-600 dark:border-zinc-700/80 dark:bg-zinc-900 dark:hover:not-disabled:border-emerald-400"
+                  } ${isDimmed ? "opacity-35" : "opacity-100"}`}
+                >
+                  <GiftBoxArt
+                    seedId={box.slotId}
+                    boxNumber={box.boxNumber}
+                    detail="simple"
+                    boxState={box.state}
+                    tier={winningTier}
+                    sizePx={boxSvgSize}
+                    shakeDurationMs={phaseDurations.shakeMs}
+                    lidPopDurationMs={phaseDurations.lidPopMs}
+                    prizeRiseDurationMs={phaseDurations.prizeRiseMs}
+                    prefersReducedMotion={prefersReducedMotion}
+                    isShowcase={isShowcase}
+                    prizeLabel={prize?.label}
+                  />
+
+                  {isShowcase && prize ? (
+                    <div className="absolute inset-x-1 bottom-1 z-20 overflow-hidden rounded bg-white/95 px-1 py-0.5 shadow-xs dark:bg-zinc-950/95">
+                      <FittedTileName
+                        label={prize.label}
+                        tileWidth={layout.tileWidth - 8}
+                        tileHeight={24}
+                        fitOptions={{ minFontPx: 9, maxFontPx: 12, minPaddingX: 2, minPaddingY: 1 }}
+                        className="text-zinc-950 dark:text-zinc-50"
+                      />
+                    </div>
+                  ) : null}
+                </button>
+              </motion.div>
             );
           })}
         </motion.div>
       </div>
 
       <AnimatePresence>
-        {phase === "opened" && winningItem && lastResult ? (
+        {stage === "revealed" && phase === "opened" && winningItem && lastResult ? (
           <motion.div
             key={lastResult.executedAt}
-            initial={
-              prefersReducedMotion ? false : { opacity: 0, scale: 0.94, y: 8 }
-            }
+            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}

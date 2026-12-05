@@ -1,17 +1,17 @@
-// modes/duck-race/DuckRaceView.tsx — Duck Race mode view supporting all pool items in comfortable or dense thin-lane mode
+// modes/duck-race/DuckRaceView.tsx — Open pond Duck Race view with dynamic camera, race clock, minimap, podium, and audio celebration
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback } from "react";
 import { useCelebration, useModePacingAudio } from "@/hooks";
+import { getArtDetailLevel } from "@/lib/art";
 import type { ModePickResult } from "@/types";
 import type { ModeRendererProps } from "../mode-module.interface";
-import { DuckDenseTrack } from "./DuckDenseTrack";
+import { DuckLeaderboardSidebar } from "./DuckLeaderboardSidebar";
+import { DuckOpenPond } from "./DuckOpenPond";
 import { DuckPhotoFinishBanner } from "./DuckPhotoFinishBanner";
 import { DuckRaceHeader } from "./DuckRaceHeader";
 import { DuckRaceOddsList } from "./DuckRaceOddsList";
 import { DuckTopThreePodium } from "./DuckTopThreePodium";
-import { DuckTrackLane } from "./DuckTrackLane";
 import { useDuckRace } from "./useDuckRace";
 
 export function DuckRaceView({
@@ -21,7 +21,12 @@ export function DuckRaceView({
   autoRunToken,
   onPickComplete,
 }: ModeRendererProps) {
-  const { triggerTick, triggerCelebration } = useCelebration();
+  const {
+    triggerTick,
+    triggerDuckQuack,
+    triggerWaterSplash,
+    triggerCelebration,
+  } = useCelebration();
 
   const handlePickComplete = useCallback(
     async (result: ModePickResult) => {
@@ -36,6 +41,10 @@ export function DuckRaceView({
     countdown,
     lanes,
     positionsByItemId,
+    yByItemId,
+    speedsByItemId,
+    bumpingByItemId,
+    elapsedMs,
     leaderId,
     rankings,
     activeCommentary,
@@ -56,37 +65,9 @@ export function DuckRaceView({
     autoRunToken,
     onPickComplete: handlePickComplete,
     onTick: triggerTick,
+    onQuack: triggerDuckQuack,
+    onSplash: triggerWaterSplash,
   });
-
-  const lanesContainerRef = useRef<HTMLDivElement | null>(null);
-  const [trackTravelPx, setTrackTravelPx] = useState(260);
-  const isDenseLayout = densityTier !== "comfortable";
-
-  useEffect(() => {
-    if (isDenseLayout) return;
-    const el = lanesContainerRef.current;
-    if (!el || typeof ResizeObserver === "undefined") {
-      return;
-    }
-
-    const measure = () => {
-      const width = el.clientWidth;
-      const labelColWidth = width >= 640 ? 184 : 132;
-      const availableWaterPx = Math.max(120, width - labelColWidth - 78);
-      setTrackTravelPx(availableWaterPx);
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isDenseLayout, lanes.length]);
-
-  const rankByItemId = useMemo(() => {
-    const map = new Map<string, number>();
-    rankings.forEach((lane, idx) => map.set(lane.item.id, idx));
-    return map;
-  }, [rankings]);
 
   const winningItemId = lastResult?.selectedItems[0]?.id ?? null;
   const isActiveRun =
@@ -104,13 +85,11 @@ export function DuckRaceView({
   }, [markSkipped, skipRace]);
 
   const isBusy = isActiveRun || isRecording;
+  const showSidebar = lanes.length > 6;
+  const detail = getArtDetailLevel(densityTier);
 
   return (
-    <div
-      className={
-        isDenseLayout ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"
-      }
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       <DuckRaceHeader
         itemCount={pool.items.length}
         phase={phase}
@@ -123,13 +102,7 @@ export function DuckRaceView({
         onSkip={handleSkip}
       />
 
-      <div
-        className={`flex flex-col bg-transparent px-5 ${
-          isDenseLayout
-            ? "min-h-0 flex-1 gap-3 overflow-hidden py-3"
-            : "gap-4 py-6"
-        }`}
-      >
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-transparent px-4 py-3 sm:px-5">
         <div className="shrink-0">
           <DuckPhotoFinishBanner
             phase={phase}
@@ -144,73 +117,39 @@ export function DuckRaceView({
           />
         </div>
 
-        {isDenseLayout ? (
-          <DuckDenseTrack
+        <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
+          <DuckOpenPond
             lanes={lanes}
-            densityTier={densityTier}
             positionsByItemId={positionsByItemId}
+            yByItemId={yByItemId}
+            speedsByItemId={speedsByItemId}
+            bumpingByItemId={bumpingByItemId}
+            elapsedMs={elapsedMs}
             leaderId={leaderId}
-            rankings={rankings}
             phase={phase}
             countdown={countdown}
+            isSlowMotion={isSlowMotion}
             isPhotoFinish={isPhotoFinish}
             winningItemId={winningItemId}
+            detail={detail}
             prefersReducedMotion={prefersReducedMotion}
           />
-        ) : (
-          <div className="relative" ref={lanesContainerRef}>
-            <motion.div
-              animate={{
-                scale: isPhotoFinish && !prefersReducedMotion ? 1.035 : 1,
-              }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-2 will-change-transform origin-right"
-            >
-              {lanes.map((lane) => (
-                <DuckTrackLane
-                  key={lane.item.id}
-                  lane={lane}
-                  progress={positionsByItemId[lane.item.id] ?? 0}
-                  trackTravelPx={trackTravelPx}
-                  isLeader={leaderId === lane.item.id}
-                  isWinner={
-                    phase === "finished" && winningItemId === lane.item.id
-                  }
-                  isRacing={phase === "racing"}
-                  isFinished={phase === "finished"}
-                  rankIndex={rankByItemId.get(lane.item.id) ?? 0}
-                  prefersReducedMotion={prefersReducedMotion}
-                />
-              ))}
-            </motion.div>
 
-            <AnimatePresence>
-              {phase === "countdown" && countdown !== null ? (
-                <motion.div
-                  key={`countdown-${countdown}`}
-                  initial={{ opacity: 0, scale: 0.72 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.18 }}
-                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                  className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-zinc-950/20 backdrop-blur-[1px]"
-                >
-                  <span
-                    className={`flex h-20 w-20 items-center justify-center rounded-full border font-mono font-bold tabular-nums shadow-sm ${
-                      countdown === "GO"
-                        ? "border-emerald-400 bg-emerald-500 text-2xl tracking-wider text-zinc-950"
-                        : "border-zinc-200 bg-white text-4xl text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-                    }`}
-                  >
-                    {countdown === "GO" ? "GO!" : countdown}
-                  </span>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
+          {showSidebar ? (
+            <DuckLeaderboardSidebar
+              lanes={lanes}
+              rankings={rankings}
+              positionsByItemId={positionsByItemId}
+              phase={phase}
+              winningItemId={winningItemId}
+            />
+          ) : null}
+        </div>
+
+        {phase === "finished" ? (
+          <div className="shrink-0">
+            <DuckTopThreePodium rankings={rankings} />
           </div>
-        )}
-
-        {phase === "finished" && !isDenseLayout ? (
-          <DuckTopThreePodium rankings={rankings} />
         ) : null}
       </div>
 

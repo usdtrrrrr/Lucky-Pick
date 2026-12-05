@@ -1,4 +1,4 @@
-// modes/flip-card/FlipCardView.tsx — Flip Card mode view with on-card reveal, clamped popout, ripple rest toggle, and Skip
+// modes/flip-card/FlipCardView.tsx — Flip Card mode view with showcase stage, wave flipDown, riffle shuffle, and Skip
 "use client";
 
 import { Eye, EyeOff, Shuffle } from "lucide-react";
@@ -32,7 +32,9 @@ export function FlipCardView({
   const {
     cards,
     round,
+    stage,
     phase,
+    buttonLabel,
     activeSlotId,
     lastResult,
     probabilitiesByItemId,
@@ -41,10 +43,11 @@ export function FlipCardView({
     prefersReducedMotion,
     revealTheRest,
     isWaving,
+    shufflePlan,
     setGridColumns,
     toggleRevealTheRest,
     handleSelectCard,
-    handleReshuffle,
+    handlePrimaryAction,
     skipFlip,
   } = useFlipCard({
     pool,
@@ -58,6 +61,7 @@ export function FlipCardView({
   const isDenseLayout = densityTier !== "comfortable";
   const isBusy =
     phase === "lifting" || phase === "edge-pause" || phase === "turning" || phase === "beat";
+  const isStageBusy = stage === "flipDown" || stage === "shuffle";
   const { markSkipped } = useModePacingAudio("flip-card", isBusy, { skipTickCues: false });
 
   const handleSkip = useCallback(() => {
@@ -68,9 +72,9 @@ export function FlipCardView({
   return (
     <div className={isDenseLayout ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"}>
       <ModeTopBarControls
-        onPrimaryAction={handleReshuffle}
-        primaryDisabled={pool.items.length < 2 || isBusy || isRecording}
-        isRunning={isBusy || isWaving}
+        onPrimaryAction={handlePrimaryAction}
+        primaryDisabled={pool.items.length < 2 || isBusy || isRecording || isStageBusy}
+        isRunning={isBusy || isWaving || isStageBusy}
         onSkip={handleSkip}
       >
         <button
@@ -93,12 +97,12 @@ export function FlipCardView({
 
         <button
           type="button"
-          onClick={handleReshuffle}
-          disabled={pool.items.length < 2 || isBusy || isRecording}
+          onClick={handlePrimaryAction}
+          disabled={pool.items.length < 2 || isBusy || isRecording || isStageBusy}
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{phase === "revealed" ? "Reshuffle deck" : "Reshuffle"}</span>
+          <span>{buttonLabel}</span>
         </button>
       </ModeTopBarControls>
 
@@ -106,6 +110,7 @@ export function FlipCardView({
         <FlipCardDenseGrid
           cards={cards}
           round={round}
+          stage={stage}
           phase={phase}
           activeSlotId={activeSlotId}
           liftDurationMs={liftDurationMs}
@@ -113,6 +118,7 @@ export function FlipCardView({
           winningItem={winningItem}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
+          shufflePlan={shufflePlan}
           onGridColumnsChange={setGridColumns}
           onSelect={handleSelectCard}
         />
@@ -120,6 +126,7 @@ export function FlipCardView({
         <FlipCardComfortableStage
           cards={cards}
           round={round}
+          stage={stage}
           phase={phase}
           activeSlotId={activeSlotId}
           probabilitiesByItemId={probabilitiesByItemId}
@@ -128,6 +135,7 @@ export function FlipCardView({
           isBusy={isBusy}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
+          shufflePlan={shufflePlan}
           onGridColumnsChange={setGridColumns}
           onSelect={handleSelectCard}
         />
@@ -136,7 +144,7 @@ export function FlipCardView({
       <FlipCardOddsList
         items={pool.items}
         probabilitiesByItemId={probabilitiesByItemId}
-        isRevealed={phase === "revealed"}
+        isRevealed={stage === "revealed" && phase === "revealed"}
         winningItemId={winningItem?.id ?? null}
         densityTier={densityTier}
       />

@@ -20,6 +20,8 @@ export type DuckRacePhase =
 
 export interface UseDuckRaceOptions extends ModeRendererProps {
   onTick?: () => void;
+  onQuack?: () => void;
+  onSplash?: () => void;
 }
 
 export interface UseDuckRaceResult {
@@ -27,6 +29,10 @@ export interface UseDuckRaceResult {
   countdown: CountdownStepValue | null;
   lanes: DuckLane[];
   positionsByItemId: Record<string, number>;
+  yByItemId: Record<string, number>;
+  speedsByItemId: Record<string, number>;
+  bumpingByItemId: Record<string, boolean>;
+  elapsedMs: number;
   leaderId: string | null;
   rankings: DuckLane[];
   activeCommentary: RaceCommentaryEvent | null;
@@ -63,4 +69,20 @@ export function scheduleDuckCountdown(
     if (!isRunActive(runId)) return;
     onStartRace();
   }, schedule.countdownMs);
+}
+
+export function buildReadyDuckFrame(lanes: DuckLane[]) {
+  const count = Math.max(1, lanes.length);
+  return {
+    positionsByItemId: Object.fromEntries(lanes.map((l) => [l.item.id, 0])),
+    yByItemId: Object.fromEntries(
+      lanes.map((l, idx) => [l.item.id, 0.08 + (0.84 * (idx + 0.5)) / count])
+    ),
+    speedsByItemId: Object.fromEntries(lanes.map((l) => [l.item.id, 0])),
+    bumpingByItemId: Object.fromEntries(lanes.map((l) => [l.item.id, false])),
+    rankings: lanes,
+    leaderId: null,
+    activeCommentary: null,
+    isSlowMotion: false,
+  };
 }

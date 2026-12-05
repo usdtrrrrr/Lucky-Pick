@@ -128,6 +128,54 @@ export function createShuffledCardDeck(
   }));
 }
 
+export function createShowcaseCardDeck(
+  items: PoolItem[],
+  round = 1
+): FlipCardSlot[] {
+  return items.map((item, position) => ({
+    slotId: `flip-r${round}-c${position}`,
+    slotNumber: position + 1,
+    deckOrder: position,
+    isFlipped: true,
+    revealedItem: item,
+  }));
+}
+
+export function pickRandomSlotIndex(length: number): number {
+  if (length <= 1) return 0;
+  return secureRandomInt(length);
+}
+
+export function createFlipRifflePlan(
+  cards: FlipCardSlot[],
+  items: PoolItem[],
+  round: number,
+  columns: number,
+  reducedMotion: boolean
+) {
+  const nextDeck = createShuffledCardDeck(items, round);
+  return {
+    nextDeck,
+    plan: {
+      slotIds: cards.map((c) => c.slotId),
+      oldOrder: cards.map((_, i) => i),
+      newOrder: nextDeck.map((c) => c.deckOrder),
+      cellPositions: cards.map((_, i) => ({
+        x: (i % columns) * 100,
+        y: Math.floor(i / columns) * 120,
+        width: 90,
+        height: 110,
+      })),
+      stageSize: { width: 800, height: 420 },
+      style: "riffle" as const,
+      reducedMotion,
+    },
+  };
+}
+
+
+
+
 export function assignRemainingCardItems(
   deck: FlipCardSlot[],
   items: PoolItem[],

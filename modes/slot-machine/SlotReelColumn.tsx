@@ -1,4 +1,4 @@
-// modes/slot-machine/SlotReelColumn.tsx — Glossy curved casino reel drum with spin motion blur and seeded drum faces
+// modes/slot-machine/SlotReelColumn.tsx — Glossy curved casino reel drum with spin motion blur and labeled headers (Họ, Tên đệm, Tên)
 "use client";
 
 import { motion } from "motion/react";
@@ -14,6 +14,7 @@ interface SlotReelColumnProps {
   isSettled: boolean;
   isTeasing: boolean;
   isSkipped: boolean;
+  isSplitMode?: boolean;
   detail: ArtDetailLevel;
   prefersReducedMotion: boolean;
 }
@@ -25,6 +26,7 @@ export function SlotReelColumn({
   isSettled,
   isTeasing,
   isSkipped,
+  isSplitMode = false,
   detail,
   prefersReducedMotion,
 }: SlotReelColumnProps) {
@@ -38,6 +40,13 @@ export function SlotReelColumn({
 
   return (
     <div className="flex flex-col gap-1.5">
+      {/* Top Header Label */}
+      <div className="flex items-center justify-center pb-0.5">
+        <span className="font-display text-[11px] font-bold tracking-wider text-amber-500 uppercase dark:text-amber-400">
+          {reel.reelTitle}
+        </span>
+      </div>
+
       <div
         className={`relative h-[192px] overflow-hidden rounded-xl border-2 bg-gradient-to-b from-zinc-200 via-white to-zinc-200 shadow-inner transition-colors duration-200 dark:from-zinc-900 dark:via-zinc-800 dark:to-zinc-900 ${
           isLockedWinner
@@ -109,7 +118,7 @@ export function SlotReelColumn({
                 key={`${reel.reelIndex}-${idx}-${item.id}`}
                 className="flex h-16 shrink-0 items-center justify-center gap-1.5 border-b border-zinc-300/60 px-2 text-center dark:border-zinc-700/60"
               >
-                {isFull ? (
+                {isFull && !isSplitMode ? (
                   <span
                     aria-hidden="true"
                     style={{ backgroundColor: palette.primary }}
@@ -118,7 +127,11 @@ export function SlotReelColumn({
                 ) : null}
                 <span
                   className={`truncate font-semibold tracking-tight transition-colors duration-150 ${
-                    isFull ? "text-sm" : "text-xs"
+                    isSplitMode
+                      ? "text-base font-bold sm:text-lg"
+                      : isFull
+                        ? "text-sm"
+                        : "text-xs"
                   } ${
                     isLandingRow
                       ? "font-bold text-amber-700 dark:text-amber-300"
@@ -135,7 +148,7 @@ export function SlotReelColumn({
 
       <div className="flex items-center justify-between px-1 text-[10px]">
         <span className="font-mono tabular-nums text-zinc-400">
-          Drum {reel.reelIndex + 1}
+          {reel.reelTitle}
         </span>
         <span
           className={`font-semibold ${

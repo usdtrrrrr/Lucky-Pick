@@ -1,20 +1,23 @@
-// modes/gift-box/GiftBoxComfortableStage.tsx — Comfortable-density gift box grid and unboxing readout
+// modes/gift-box/GiftBoxComfortableStage.tsx — Comfortable-density gift box grid with showcase tags, hop shuffle, and unboxing readout
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
 import { formatWeight } from "@/lib/lists/parse-bulk-items";
+import type { PickFlowStage } from "@/lib/pick/pick-stage-machine";
+import type { ShufflePlan } from "@/lib/pick/shuffle-plan";
 import type { ModePickResult, PoolItem } from "@/types";
 import {
   getGiftBoxWeight,
   type GiftBoxRarityTier,
   type GiftBoxSlot,
 } from "./gift-box.logic";
+import type { GiftBoxPhase, GiftBoxPhaseDurations } from "./gift-box.types";
 import { GiftBoxTile } from "./GiftBoxTile";
-import type { GiftBoxPhase, GiftBoxPhaseDurations } from "./useGiftBox";
 
 interface GiftBoxComfortableStageProps {
   boxes: GiftBoxSlot[];
   round: number;
+  stage: PickFlowStage;
   phase: GiftBoxPhase;
   activeSlotId: string | null;
   probabilitiesByItemId: Record<string, number>;
@@ -25,6 +28,7 @@ interface GiftBoxComfortableStageProps {
   lastResult: ModePickResult | null;
   isRecording: boolean;
   prefersReducedMotion: boolean;
+  shufflePlan?: ShufflePlan | null;
   onSelect: (slotId: string) => void;
 }
 
@@ -39,6 +43,7 @@ const ACTIVE_STATUS_LABEL: Record<string, string> = {
 export function GiftBoxComfortableStage({
   boxes,
   round,
+  stage,
   phase,
   activeSlotId,
   probabilitiesByItemId,
@@ -49,9 +54,17 @@ export function GiftBoxComfortableStage({
   lastResult,
   isRecording,
   prefersReducedMotion,
+  shufflePlan,
   onSelect,
 }: GiftBoxComfortableStageProps) {
-  const activeCopy = ACTIVE_STATUS_LABEL[phase] ?? null;
+  const activeCopy =
+    stage === "showcase"
+      ? "All gift boxes open in showcase mode. Tap 'Wrap & shuffle' to begin."
+      : stage === "flipDown"
+        ? "Wrapping boxes and folding gift tags..."
+        : stage === "shuffle"
+          ? "Hopping boxes to new positions..."
+          : ACTIVE_STATUS_LABEL[phase] ?? null;
 
   return (
     <div className="flex flex-col gap-6 bg-transparent px-5 py-7">
@@ -68,18 +81,21 @@ export function GiftBoxComfortableStage({
           const oddsPercent = prize
             ? (probabilitiesByItemId[prize.id] ?? 0) * 100
             : null;
-          const isDimmed = phase !== "ready" && activeSlotId !== box.slotId;
+          const isDimmed = stage === "revealed" && phase !== "ready" && activeSlotId !== box.slotId;
+          const shuffleKeyframes = shufflePlan?.plansBySlotId[box.slotId]?.keyframes;
 
           return (
             <GiftBoxTile
               key={box.slotId}
               box={box}
+              stage={stage}
               tier={tier}
               oddsPercent={oddsPercent}
               phaseDurations={phaseDurations}
-              disabled={phase !== "ready" || isRecording}
+              disabled={stage !== "ready" || isRecording}
               isDimmed={isDimmed}
               prefersReducedMotion={prefersReducedMotion}
+              shuffleKeyframes={shuffleKeyframes}
               onSelect={onSelect}
             />
           );
@@ -90,7 +106,7 @@ export function GiftBoxComfortableStage({
         <AnimatePresence mode="wait">
           {activeCopy ? (
             <motion.div
-              key={`gift-unboxing-${phase}`}
+              key={`gift-unboxing-${stage}-${phase}`}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -104,7 +120,7 @@ export function GiftBoxComfortableStage({
                 Weighted crypto draw decides your prize
               </p>
             </motion.div>
-          ) : winningItem && lastResult ? (
+          ) : winningItem && lastResult && stage === "revealed" ? (
             <motion.div
               key={lastResult.executedAt}
               initial={{ opacity: 0, scale: 0.96, y: 6 }}

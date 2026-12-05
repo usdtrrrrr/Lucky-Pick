@@ -1,3 +1,5 @@
+// modes/duck-race/duck-race-script.ts — Duck race simulation script integrating pure open-pond route generator with timeline interpolation
+import { generateDuckRaceRoutes } from "@/lib/pick";
 import type { Pool } from "@/types";
 import {
   buildDuckRaceLanes,
@@ -29,30 +31,6 @@ export function mapElapsedToRaceProgress(elapsedMs: number): number {
   );
 }
 
-function buildOtherDuckTrack(
-  winnerTrack: number[],
-  rivalTrack: number[],
-  rng: () => number
-): number[] {
-  const finishPos = 0.81 + clampUnit(rng(), 0, 0.999) * 0.142;
-  const track: number[] = [0];
-
-  for (let k = 1; k < RACE_CHECKPOINTS.length - 1; k++) {
-    const prev = track[k - 1];
-    const maxAtStep = Math.min(
-      finishPos - (RACE_CHECKPOINTS.length - 1 - k) * 0.015,
-      Math.min(winnerTrack[k], rivalTrack[k]) - 0.012
-    );
-    const minAtStep = prev + 0.015;
-    const jitter = (clampUnit(rng(), 0, 1) - 0.5) * 0.04;
-    const target = RACE_CHECKPOINTS[k] * finishPos + jitter;
-    track.push(clampUnit(target, minAtStep, Math.max(minAtStep, maxAtStep)));
-  }
-
-  track.push(finishPos);
-  return track;
-}
-
 export function createDuckRacePlan(
   pool: Pool,
   rng: () => number = secureRandomUnit
@@ -60,74 +38,50 @@ export function createDuckRacePlan(
   const result = runDuckRace(pool, undefined, rng);
   const winner = result.selectedItems[0];
   const lanes = buildDuckRaceLanes(pool.items);
-  const opponents = lanes.filter((lane) => lane.item.id !== winner.id);
-  const rivalIndex = Math.min(
-    opponents.length - 1,
-    Math.floor(clampUnit(rng(), 0, 0.9999) * opponents.length)
+  const seed = Math.max(1, Math.floor(clampUnit(rng(), 0.0001, 0.9999) * 1000000));
+  const simulation = generateDuckRaceRoutes(pool.items, winner.id, seed);
+
+  const sortedRoutes = [...simulation.routes].sort(
+    (a, b) => a.finishRank - b.finishRank
   );
-  const rival = opponents[rivalIndex];
-  const challenger =
-    opponents.length > 1
-      ? opponents[(rivalIndex + 1) % opponents.length]
-      : null;
+  const runnerUpRoute = sortedRoutes[1] ?? sortedRoutes[0];
+  const challengerRoute = sortedRoutes[2] ?? null;
 
-  const winnerTrack = [0, 0.132, 0.282, 0.495, 0.622, 0.768, 0.862, 0.908, 0.956, 1];
-  const rivalFinish = 0.982 + clampUnit(rng(), 0, 0.999) * 0.008;
-  const rivalTrack = [
-    0, 0.175, 0.322, 0.455, 0.654, 0.784, 0.854, 0.902, 0.946, rivalFinish,
-  ];
-  const challengerFinish = 0.962 + clampUnit(rng(), 0, 0.999) * 0.012;
-  const challengerTrack = [
-    0, 0.15, 0.342, 0.47, 0.612, 0.752, 0.842, 0.892, 0.932, challengerFinish,
-  ];
+  const laneById = new Map(lanes.map((lane) => [lane.item.id, lane]));
+  const runnerUpItem = laneById.get(runnerUpRoute.id)?.item ?? lanes[0].item;
+  const challengerItem = challengerRoute
+    ? laneById.get(challengerRoute.id)?.item ?? null
+    : null;
 
-  const tracksByItemId: Record<string, number[]> = {
-    [winner.id]: winnerTrack,
-    [rival.item.id]: rivalTrack,
-  };
-  if (challenger) {
-    tracksByItemId[challenger.item.id] = challengerTrack;
-  }
+  const runnerUpFinal =
+    runnerUpRoute.waypoints[runnerUpRoute.waypoints.length - 1]?.progress ?? 0.96;
+  const gapSeconds = Math.round(((1 - runnerUpFinal) * 4.5 + 0.02) * 100) / 100;
 
-  for (const lane of opponents) {
-    if (lane.item.id !== rival.item.id && lane.item.id !== challenger?.item.id) {
-      tracksByItemId[lane.item.id] = buildOtherDuckTrack(
-        winnerTrack,
-        rivalTrack,
-        rng
-      );
-    }
-  }
-
-  const keyframes: RaceKeyframe[] = RACE_CHECKPOINTS.map((t, stepIdx) => {
+  const keyframes: RaceKeyframe[] = RACE_CHECKPOINTS.map((t) => {
+    const stepIdx = Math.min(
+      simulation.sampleCount - 1,
+      Math.round(t * (simulation.sampleCount - 1))
+    );
     const progressByItemId: Record<string, number> = {};
     let leaderId = winner.id;
     let bestPos = -1;
 
-    for (const lane of lanes) {
-      const pos = tracksByItemId[lane.item.id][stepIdx];
-      progressByItemId[lane.item.id] = pos;
+    for (const route of simulation.routes) {
+      const pos = route.waypoints[stepIdx]?.progress ?? 0;
+      progressByItemId[route.id] = pos;
       if (pos > bestPos) {
         bestPos = pos;
-        leaderId = lane.item.id;
+        leaderId = route.id;
       }
     }
 
     return { t, progressByItemId, leaderId };
   });
 
-  let leadChangesCount = 0;
-  for (let i = 2; i < keyframes.length; i++) {
-    if (keyframes[i].leaderId !== keyframes[i - 1].leaderId) {
-      leadChangesCount += 1;
-    }
-  }
-
-  const gapSeconds = Math.round(((1 - rivalFinish) * 4.5 + 0.01) * 100) / 100;
   const commentaryEvents = buildCommentaryTimeline(
     winner,
-    rival.item,
-    challenger?.item ?? null,
+    runnerUpItem,
+    challengerItem,
     gapSeconds
   );
 
@@ -135,9 +89,10 @@ export function createDuckRacePlan(
     result,
     lanes,
     keyframes,
+    simulation,
     commentaryEvents,
-    leadChangesCount,
-    runnerUpItem: rival.item,
+    leadChangesCount: simulation.leadChangesCount,
+    runnerUpItem,
     finishGapSeconds: gapSeconds,
   };
 }
@@ -147,22 +102,55 @@ export function evaluateRaceFrame(
   normalizedProgress: number
 ): RaceFrameSnapshot {
   const clamped = clampUnit(normalizedProgress, 0, 1);
-  const { keyframes, lanes, commentaryEvents } = plan;
-
-  let upperIdx = keyframes.findIndex((frame) => frame.t >= clamped);
-  if (upperIdx <= 0) {
-    upperIdx = 1;
-  }
-  const lower = keyframes[upperIdx - 1];
-  const upper = keyframes[upperIdx] ?? lower;
-  const span = upper.t - lower.t;
-  const localT = span > 0 ? clampUnit((clamped - lower.t) / span, 0, 1) : 1;
+  const { lanes, commentaryEvents, simulation } = plan;
 
   const positionsByItemId: Record<string, number> = {};
-  for (const lane of lanes) {
-    const startPos = lower.progressByItemId[lane.item.id] ?? 0;
-    const endPos = upper.progressByItemId[lane.item.id] ?? startPos;
-    positionsByItemId[lane.item.id] = startPos + (endPos - startPos) * localT;
+  const yByItemId: Record<string, number> = {};
+  const speedsByItemId: Record<string, number> = {};
+  const bumpingByItemId: Record<string, boolean> = {};
+
+  if (simulation && simulation.routes.length > 0) {
+    const maxIdx = simulation.sampleCount - 1;
+    const floatIdx = clamped * maxIdx;
+    const lowIdx = Math.min(maxIdx, Math.floor(floatIdx));
+    const highIdx = Math.min(maxIdx, lowIdx + 1);
+    const localT = floatIdx - lowIdx;
+
+    for (const route of simulation.routes) {
+      const wpLow = route.waypoints[lowIdx];
+      const wpHigh = route.waypoints[highIdx] ?? wpLow;
+      positionsByItemId[route.id] =
+        wpLow.progress + (wpHigh.progress - wpLow.progress) * localT;
+      yByItemId[route.id] =
+        wpLow.yFrac + (wpHigh.yFrac - wpLow.yFrac) * localT;
+      speedsByItemId[route.id] =
+        wpLow.speed + (wpHigh.speed - wpLow.speed) * localT;
+      bumpingByItemId[route.id] = false;
+    }
+
+    // Detect close duck-to-duck passes for playful bump wiggle
+    if (clamped > 0.02 && clamped < 0.995) {
+      const routes = simulation.routes;
+      for (let i = 0; i < routes.length; i += 1) {
+        const idA = routes[i].id;
+        for (let j = i + 1; j < routes.length; j += 1) {
+          const idB = routes[j].id;
+          const dx = Math.abs(positionsByItemId[idA] - positionsByItemId[idB]);
+          const dy = Math.abs(yByItemId[idA] - yByItemId[idB]);
+          if (dx < 0.022 && dy < 0.055) {
+            bumpingByItemId[idA] = true;
+            bumpingByItemId[idB] = true;
+          }
+        }
+      }
+    }
+  } else {
+    lanes.forEach((lane, idx) => {
+      positionsByItemId[lane.item.id] = clamped;
+      yByItemId[lane.item.id] = 0.08 + (0.84 * (idx + 0.5)) / lanes.length;
+      speedsByItemId[lane.item.id] = 1;
+      bumpingByItemId[lane.item.id] = false;
+    });
   }
 
   const rankings: DuckLane[] = [...lanes].sort(
@@ -180,6 +168,9 @@ export function evaluateRaceFrame(
 
   return {
     positionsByItemId,
+    yByItemId,
+    speedsByItemId,
+    bumpingByItemId,
     rankings,
     leaderId,
     activeCommentary,

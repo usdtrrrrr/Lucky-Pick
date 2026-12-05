@@ -1,9 +1,11 @@
-// modes/flip-card/FlipCardComfortableStage.tsx — Comfortable-density flip-card grid with clamped in-place winner popout
+// modes/flip-card/FlipCardComfortableStage.tsx — Comfortable-density flip-card grid with showcase, shuffle, and clamped in-place winner popout
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { PickFlowStage } from "@/lib/pick/pick-stage-machine";
 import { computeClampedPopoutRect } from "@/lib/pick/popout-rect";
+import type { ShufflePlan } from "@/lib/pick/shuffle-plan";
 import type { FlipCardSlot } from "./flip-card.logic";
 import type { FlipCardPhase } from "./flip-card-pacing";
 import { FlipCardTile } from "./FlipCardTile";
@@ -11,6 +13,7 @@ import { FlipCardTile } from "./FlipCardTile";
 interface FlipCardComfortableStageProps {
   cards: FlipCardSlot[];
   round: number;
+  stage: PickFlowStage;
   phase: FlipCardPhase;
   activeSlotId: string | null;
   probabilitiesByItemId: Record<string, number>;
@@ -19,6 +22,7 @@ interface FlipCardComfortableStageProps {
   isBusy: boolean;
   isRecording: boolean;
   prefersReducedMotion: boolean;
+  shufflePlan?: ShufflePlan | null;
   onGridColumnsChange: (columns: number) => void;
   onSelect: (slotId: string) => void;
 }
@@ -26,6 +30,7 @@ interface FlipCardComfortableStageProps {
 export function FlipCardComfortableStage({
   cards,
   round,
+  stage,
   phase,
   activeSlotId,
   probabilitiesByItemId,
@@ -34,6 +39,7 @@ export function FlipCardComfortableStage({
   isBusy,
   isRecording,
   prefersReducedMotion,
+  shufflePlan,
   onGridColumnsChange,
   onSelect,
 }: FlipCardComfortableStageProps) {
@@ -66,7 +72,7 @@ export function FlipCardComfortableStage({
   }, [onGridColumnsChange]);
 
   useLayoutEffect(() => {
-    if (phase !== "revealed" || !activeSlotId) return;
+    if (stage !== "revealed" || phase !== "revealed" || !activeSlotId) return;
     const rafId = window.requestAnimationFrame(() => {
       const stageEl = stageRef.current;
       const tileEl = tileElMapRef.current.get(activeSlotId);
@@ -91,19 +97,29 @@ export function FlipCardComfortableStage({
       });
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeSlotId, phase, round]);
+  }, [activeSlotId, phase, round, stage]);
 
   const activePopoutTransform =
-    phase === "revealed" && popoutTransform?.slotId === activeSlotId ? popoutTransform : null;
+    stage === "revealed" && phase === "revealed" && popoutTransform?.slotId === activeSlotId
+      ? popoutTransform
+      : null;
 
   const statusLabel =
-    phase === "lifting"
-      ? "Slow lift..."
-      : phase === "edge-pause"
-        ? "Balanced on edge..."
-        : phase === "turning"
-          ? "Turning card..."
-          : "Holding beat...";
+    stage === "showcase"
+      ? "All cards face up in showcase mode. Tap 'Shuffle deck' to begin."
+      : stage === "flipDown"
+        ? "Flipping cards face down..."
+        : stage === "shuffle"
+          ? "Riffle shuffling cards..."
+          : phase === "lifting"
+            ? "Slow lift..."
+            : phase === "edge-pause"
+              ? "Balanced on edge..."
+              : phase === "turning"
+                ? "Turning card..."
+                : phase === "beat"
+                  ? "Holding beat..."
+                  : "Tap any face-down card to draw proportionally by weight.";
 
   return (
     <div ref={stageRef} className="relative flex flex-col gap-6 bg-transparent px-5 py-7">
@@ -130,13 +146,15 @@ export function FlipCardComfortableStage({
             ? (probabilitiesByItemId[slot.revealedItem.id] ?? 0) * 100
             : null;
           const isActive = activeSlotId === slot.slotId;
-          const isWinnerRevealed = isActive && phase === "revealed";
-          const isDimmed = phase !== "ready" && !isActive;
+          const isWinnerRevealed = stage === "revealed" && isActive && phase === "revealed";
+          const isDimmed = stage === "revealed" && phase !== "ready" && !isActive;
+          const shuffleKeyframes = shufflePlan?.plansBySlotId[slot.slotId]?.keyframes;
 
           return (
             <FlipCardTile
               key={slot.slotId}
               slot={slot}
+              stage={stage}
               totalSlots={cards.length}
               oddsPercent={revealedOdds}
               phase={phase}
@@ -145,9 +163,10 @@ export function FlipCardComfortableStage({
               popoutTransform={isWinnerRevealed ? activePopoutTransform : null}
               liftDurationMs={liftDurationMs}
               turnDurationMs={turnDurationMs}
-              disabled={phase !== "ready" || isRecording}
+              disabled={stage !== "ready" || isRecording}
               isDimmed={isDimmed}
               prefersReducedMotion={prefersReducedMotion}
+              shuffleKeyframes={shuffleKeyframes}
               onRegisterTileEl={registerTileEl}
               onSelect={onSelect}
             />
@@ -157,29 +176,20 @@ export function FlipCardComfortableStage({
 
       <div className="min-h-[36px] text-center">
         <AnimatePresence mode="wait">
-          {isBusy ? (
-            <motion.p
-              key={`flip-status-${phase}`}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.14 }}
-              className="text-xs font-medium text-emerald-700 dark:text-emerald-400"
-            >
-              {statusLabel}
-            </motion.p>
-          ) : phase === "ready" ? (
-            <motion.p
-              key="deck-ready"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
-              className="text-xs text-zinc-500 dark:text-zinc-400"
-            >
-              Tap any face-down card to draw proportionally by weight.
-            </motion.p>
-          ) : null}
+          <motion.p
+            key={`flip-status-${stage}-${phase}`}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14 }}
+            className={`text-xs ${
+              isBusy || stage === "flipDown" || stage === "shuffle"
+                ? "font-medium text-emerald-700 dark:text-emerald-400"
+                : "text-zinc-500 dark:text-zinc-400"
+            }`}
+          >
+            {statusLabel}
+          </motion.p>
         </AnimatePresence>
       </div>
     </div>

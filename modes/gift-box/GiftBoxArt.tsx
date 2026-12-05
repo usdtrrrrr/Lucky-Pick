@@ -18,6 +18,7 @@ interface GiftBoxArtProps {
   lidPopDurationMs?: number;
   prizeRiseDurationMs?: number;
   prefersReducedMotion?: boolean;
+  isShowcase?: boolean;
 }
 
 const RAY_ANGLES = [-55, -28, 0, 28, 55];
@@ -34,6 +35,7 @@ export function GiftBoxArt({
   lidPopDurationMs = 1500,
   prizeRiseDurationMs = 1400,
   prefersReducedMotion = false,
+  isShowcase = false,
 }: GiftBoxArtProps) {
   const { palette, patternIndex } = getSeededArtVariation(seedId);
   const sanId = seedId.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -42,10 +44,11 @@ export function GiftBoxArt({
   const isPrePop = boxState === "pre-pop";
   const isOpening = boxState === "opening";
   const isRising = boxState === "rising";
-  const isOpen = isOpening || isRising || boxState === "opened";
-  const isPrizeVisible = isRising || boxState === "opened";
+  const isOpen = isOpening || isRising || boxState === "opened" || isShowcase;
+  const isPrizeVisible = isRising || boxState === "opened" || isShowcase;
   const isLegendary = tier === "Legendary";
   const patId = `gift-pat-${sanId}-${detail}`;
+
 
   return (
     <div className="relative flex flex-col items-center justify-center">
@@ -205,7 +208,7 @@ export function GiftBoxArt({
         </motion.g>
       </motion.svg>
 
-      {isPrizeVisible && isFull && prizeLabel ? (
+      {isPrizeVisible && (isFull || isShowcase) && prizeLabel ? (
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.72 }}
           animate={{ opacity: 1, y: -4, scale: 1 }}
@@ -217,17 +220,18 @@ export function GiftBoxArt({
                   ease: [0.08, 0.85, 0.2, 1],
                 }
           }
-          className={`relative z-20 -mt-12 max-w-[140px] rounded-lg border-2 bg-white/95 px-2.5 py-1.5 text-center shadow-md dark:bg-zinc-950/95 ${
+          className={`relative z-20 -mt-10 max-w-[140px] rounded-lg border-2 bg-white/95 px-2 py-1 text-center shadow-md dark:bg-zinc-950/95 ${
             isLegendary
               ? "border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.6)]"
               : "border-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.35)]"
           }`}
         >
-          <span className="line-clamp-2 block text-xs font-bold leading-tight text-zinc-950 dark:text-zinc-50">
+          <span className="line-clamp-2 block font-display text-[11px] font-bold leading-tight text-zinc-950 dark:text-zinc-50">
             {prizeLabel}
           </span>
         </motion.div>
       ) : null}
+
     </div>
   );
 }

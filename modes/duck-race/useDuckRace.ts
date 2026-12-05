@@ -1,4 +1,4 @@
-// modes/duck-race/useDuckRace.ts — Paced Duck Race hook with 3-2-1-GO, final-10% slow-mo, ~1.5s photo finish, beat, and Skip
+// modes/duck-race/useDuckRace.ts — Paced open-pond Duck Race hook with 2D routes, race clock, slow-mo, photo-finish freeze, and audio cues
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import {
   type DuckRacePlan,
 } from "./duck-race.logic";
 import {
+  buildReadyDuckFrame,
   scheduleDuckCountdown,
   type DuckRacePhase,
   type UseDuckRaceOptions,
@@ -22,10 +23,7 @@ import {
   type CountdownStepValue,
   type DuckRacePacingSchedule,
 } from "./duck-race-pacing";
-import {
-  createDuckRacePlan,
-  evaluateRaceFrame,
-} from "./duck-race-script";
+import { createDuckRacePlan, evaluateRaceFrame } from "./duck-race-script";
 
 export type { DuckRacePhase, UseDuckRaceOptions, UseDuckRaceResult };
 
@@ -35,12 +33,15 @@ export function useDuckRace({
   autoRunToken,
   onPickComplete,
   onTick,
+  onQuack,
+  onSplash,
 }: UseDuckRaceOptions): UseDuckRaceResult {
   const { dramaLevel, prefersReducedMotion } = useDramaLevel();
   const [phase, setPhase] = useState<DuckRacePhase>("ready");
   const [countdown, setCountdown] = useState<CountdownStepValue | null>(null);
   const [activePlan, setActivePlan] = useState<DuckRacePlan | null>(null);
   const [raceProgress, setRaceProgress] = useState(0);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [lastResult, setLastResult] = useState<ModePickResult | null>(null);
 
   const rafRef = useRef<number | null>(null);
@@ -48,13 +49,11 @@ export function useDuckRace({
   const activeRunIdRef = useRef(0);
   const activePlanRef = useRef<DuckRacePlan | null>(null);
   const prevLeaderRef = useRef<string | null>(null);
-  const onTickRef = useRef(onTick);
-  const onPickCompleteRef = useRef(onPickComplete);
-
+  const lastAudioSplashRef = useRef(0);
+  const callbacksRef = useRef({ onTick, onQuack, onSplash, onPickComplete });
   useEffect(() => {
-    onTickRef.current = onTick;
-    onPickCompleteRef.current = onPickComplete;
-  }, [onPickComplete, onTick]);
+    callbacksRef.current = { onTick, onQuack, onSplash, onPickComplete };
+  }, [onPickComplete, onQuack, onSplash, onTick]);
 
   const { totalWeight, probabilitiesByItemId } = useMemo(
     () => computeDuckRaceProbabilities(pool.items),
@@ -100,7 +99,7 @@ export function useDuckRace({
       setCountdown(null);
       setPhase("finished");
       setLastResult(plan.result);
-      void onPickCompleteRef.current(plan.result);
+      void callbacksRef.current.onPickComplete(plan.result);
     },
     [clearTimers]
   );
@@ -114,17 +113,33 @@ export function useDuckRace({
     (plan: DuckRacePlan, schedule: DuckRacePacingSchedule, runId: number) => {
       setPhase("racing");
       setCountdown(null);
+      setElapsedMs(0);
       prevLeaderRef.current = null;
+      lastAudioSplashRef.current = performance.now();
+      callbacksRef.current.onSplash?.();
+      callbacksRef.current.onQuack?.();
       const startTime = performance.now();
 
       const stepFrame = (now: number) => {
         if (activeRunIdRef.current !== runId) return;
-        const sample = sampleDuckRaceProgressAtElapsed(schedule, now - startTime);
+        const currentElapsed = now - startTime;
+        setElapsedMs(currentElapsed);
+        const sample = sampleDuckRaceProgressAtElapsed(schedule, currentElapsed);
         setRaceProgress(sample.progress);
 
         const snapshot = evaluateRaceFrame(plan, sample.progress);
         if (prevLeaderRef.current && snapshot.leaderId !== prevLeaderRef.current) {
-          onTickRef.current?.();
+          callbacksRef.current.onTick?.();
+          if (now - lastAudioSplashRef.current > 650) {
+            lastAudioSplashRef.current = now;
+            callbacksRef.current.onSplash?.();
+          }
+        } else if (
+          now - lastAudioSplashRef.current > 1800 &&
+          Object.values(snapshot.speedsByItemId).some((s) => s > 1.85)
+        ) {
+          lastAudioSplashRef.current = now;
+          callbacksRef.current.onSplash?.();
         }
         prevLeaderRef.current = snapshot.leaderId;
 
@@ -136,7 +151,8 @@ export function useDuckRace({
         rafRef.current = null;
         setRaceProgress(1);
         setPhase("photo-finish");
-        onTickRef.current?.();
+        callbacksRef.current.onTick?.();
+        callbacksRef.current.onQuack?.();
 
         scheduleTimeout(() => {
           if (activeRunIdRef.current !== runId) return;
@@ -157,11 +173,7 @@ export function useDuckRace({
   );
 
   const startRace = useCallback(() => {
-    const busy =
-      phase === "countdown" ||
-      phase === "racing" ||
-      phase === "photo-finish" ||
-      phase === "reveal-beat";
+    const busy = phase === "countdown" || phase === "racing" || phase === "photo-finish" || phase === "reveal-beat";
     if (pool.items.length < 2 || isRecording || busy) return;
 
     clearTimers();
@@ -173,6 +185,7 @@ export function useDuckRace({
     activePlanRef.current = plan;
     setActivePlan(plan);
     setLastResult(null);
+    setElapsedMs(0);
 
     if (schedule.totalMs <= 0) {
       finalizeRace(plan);
@@ -182,7 +195,7 @@ export function useDuckRace({
     setRaceProgress(0);
     setPhase("countdown");
     setCountdown(3);
-    onTickRef.current?.();
+    callbacksRef.current.onTick?.();
 
     scheduleDuckCountdown(
       schedule,
@@ -191,37 +204,30 @@ export function useDuckRace({
       scheduleTimeout,
       (step) => {
         setCountdown(step);
-        onTickRef.current?.();
+        callbacksRef.current.onTick?.();
+        if (step === "GO") callbacksRef.current.onQuack?.();
       },
       () => beginRaceAnimation(plan, schedule, runId)
     );
-  }, [
-    beginRaceAnimation, clearTimers, dramaLevel, finalizeRace,
-    isRecording, phase, pool, prefersReducedMotion, scheduleTimeout,
-  ]);
+  }, [beginRaceAnimation, clearTimers, dramaLevel, finalizeRace, isRecording, phase, pool, prefersReducedMotion, scheduleTimeout]);
 
   useAutoRunTrigger(autoRunToken, startRace);
 
   const lanes = activePlan?.lanes ?? previewLanes;
-  const frameSnapshot = useMemo(() => {
-    if (activePlan) return evaluateRaceFrame(activePlan, raceProgress);
-    const positionsByItemId = Object.fromEntries(
-      lanes.map((l) => [l.item.id, 0])
-    );
-    return {
-      positionsByItemId,
-      rankings: lanes,
-      leaderId: null,
-      activeCommentary: null,
-      isSlowMotion: false,
-    };
-  }, [activePlan, lanes, raceProgress]);
+  const frameSnapshot = useMemo(
+    () => (activePlan ? evaluateRaceFrame(activePlan, raceProgress) : buildReadyDuckFrame(lanes)),
+    [activePlan, lanes, raceProgress]
+  );
 
   return {
     phase,
     countdown,
     lanes,
     positionsByItemId: frameSnapshot.positionsByItemId,
+    yByItemId: frameSnapshot.yByItemId,
+    speedsByItemId: frameSnapshot.speedsByItemId,
+    bumpingByItemId: frameSnapshot.bumpingByItemId,
+    elapsedMs,
     leaderId: frameSnapshot.leaderId,
     rankings: frameSnapshot.rankings,
     activeCommentary: frameSnapshot.activeCommentary,

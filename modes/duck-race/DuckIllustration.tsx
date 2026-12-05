@@ -1,4 +1,4 @@
-// modes/duck-race/DuckIllustration.tsx — Layered SVG duck with belly shading, pattern, wing, feet, and seeded accessory
+// modes/duck-race/DuckIllustration.tsx — Layered SVG duck with belly shading, wake ripples, surge splashes, wing flap, tilt, and number badge
 "use client";
 
 import { getSeededArtVariation } from "@/lib/art";
@@ -9,10 +9,14 @@ import { DuckBodyPattern } from "./DuckBodyPattern";
 interface DuckIllustrationProps {
   seedId: string;
   label?: string;
+  numberBadge?: number;
   detail?: ArtDetailLevel;
   isRacing?: boolean;
   isLeader?: boolean;
   isWinner?: boolean;
+  speed?: number;
+  isSurging?: boolean;
+  isBumping?: boolean;
   width?: number;
   height?: number;
   prefersReducedMotion?: boolean;
@@ -25,10 +29,14 @@ function sanitizeId(raw: string): string {
 export function DuckIllustration({
   seedId,
   label,
+  numberBadge,
   detail = "full",
   isRacing = false,
   isLeader = false,
   isWinner = false,
+  speed = 1,
+  isSurging = false,
+  isBumping = false,
   width = 88,
   height = 68,
   prefersReducedMotion = false,
@@ -39,8 +47,24 @@ export function DuckIllustration({
   const gradId = `duck-grad-${uid}-${detail}`;
   const isFull = detail === "full";
 
+  const clampedSpeed = Math.min(2.6, Math.max(0.5, speed));
+  const flapDurationSec = (0.55 / clampedSpeed).toFixed(2);
+  const tiltDeg = !isRacing || prefersReducedMotion
+    ? 0
+    : isBumping
+      ? -7
+      : isSurging
+        ? -4.5
+        : -1.5 * (clampedSpeed - 0.8);
+
   return (
-    <div className="relative inline-flex flex-col items-center">
+    <div
+      style={{
+        transform: `rotate(${tiltDeg.toFixed(1)}deg)`,
+        transition: prefersReducedMotion ? undefined : "transform 160ms ease-out",
+      }}
+      className="relative inline-flex flex-col items-center"
+    >
       {isFull && label ? (
         <span
           className={`mb-0.5 max-w-[96px] truncate rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none shadow-xs ${
@@ -70,9 +94,23 @@ export function DuckIllustration({
           </linearGradient>
         </defs>
 
+        {/* Wake ripples behind duck when racing */}
+        {isRacing ? (
+          <g opacity={isSurging ? "0.9" : "0.55"}>
+            <path d="M-6 47 Q2 44 10 47" fill="none" stroke="#bae6fd" strokeWidth={isSurging ? "2.2" : "1.5"} strokeLinecap="round" />
+            <path d="M-14 51 Q-4 48 6 51" fill="none" stroke="#e0f2fe" strokeWidth={isSurging ? "2.0" : "1.2"} strokeLinecap="round" />
+            {isSurging ? (
+              <>
+                <circle cx="8" cy="40" r="2.1" fill="#e0f2fe" />
+                <circle cx="2" cy="44" r="1.6" fill="#bae6fd" />
+                <circle cx="66" cy="45" r="2" fill="#e0f2fe" />
+              </>
+            ) : null}
+          </g>
+        ) : null}
+
         {isFull ? (
           <g opacity="0.72">
-            {/* Paddling orange webbed feet below waterline */}
             <path d="M27 50 L24 58 L20 57 L24 60 L29 59 Z" fill="#f97316" stroke="#c2410c" strokeWidth="0.7" />
             <path d="M40 50 L38 58 L34 57 L38 60 L43 59 Z" fill="#fb923c" stroke="#c2410c" strokeWidth="0.7" />
             <ellipse cx="33" cy="51" rx="22" ry="3.2" fill="#38bdf8" fillOpacity="0.32" />
@@ -96,7 +134,6 @@ export function DuckIllustration({
           strokeWidth="1.2"
         />
 
-        {/* Belly shading */}
         {isFull ? (
           <path
             d="M18 42 C24 49, 43 50, 52 43 C44 45.5, 27 45.5, 18 42 Z"
@@ -105,7 +142,6 @@ export function DuckIllustration({
           />
         ) : null}
 
-        {/* Body pattern */}
         {isFull ? (
           <DuckBodyPattern
             patternIndex={patternIndex}
@@ -114,10 +150,13 @@ export function DuckIllustration({
           />
         ) : null}
 
-        {/* Flapping wing */}
+        {/* Flapping wing with speed-scaled duration */}
         <g
           className={isRacing && !prefersReducedMotion ? "animate-bounce" : ""}
-          style={{ transformOrigin: "33px 37px" }}
+          style={{
+            transformOrigin: "33px 37px",
+            animationDuration: `${flapDurationSec}s`,
+          }}
         >
           <path
             d="M23 36 C28 32, 39 33, 42 39 C37 44, 27 43, 23 36 Z"
@@ -140,7 +179,7 @@ export function DuckIllustration({
           strokeWidth="1.2"
         />
 
-        {/* Bill with nostril */}
+        {/* Bill */}
         <path
           d="M62 22 C69 21, 76 23, 76 25.5 C76 28.5, 67 29.5, 61.5 27.5 Z"
           fill="#f59e0b"
@@ -154,16 +193,14 @@ export function DuckIllustration({
           </>
         ) : null}
 
-        {/* Eye with highlight */}
+        {/* Eye */}
         <circle cx="56.5" cy="21.5" r="2.7" fill="#09090b" />
         <circle cx="57.4" cy="20.6" r="1" fill="#ffffff" />
 
-        {/* Cheek blush in full detail */}
         {isFull ? (
           <ellipse cx="52.5" cy="26.5" rx="2.6" ry="1.5" fill="#fb7185" fillOpacity="0.48" />
         ) : null}
 
-        {/* Seeded accessory */}
         {isFull ? (
           <DuckAccessories
             accessoryIndex={accessoryIndex}
@@ -181,6 +218,24 @@ export function DuckIllustration({
           strokeLinecap="round"
           strokeOpacity="0.85"
         />
+
+        {/* Optional crisp race number badge */}
+        {typeof numberBadge === "number" ? (
+          <g transform="translate(32, 41)">
+            <circle r="8.5" fill="#09090b" fillOpacity="0.82" stroke="#fbbf24" strokeWidth="1.2" />
+            <text
+              x="0"
+              y="3.2"
+              textAnchor="middle"
+              fill="#fffbeb"
+              fontSize="8.5"
+              fontWeight="800"
+              fontFamily="monospace"
+            >
+              {numberBadge}
+            </text>
+          </g>
+        ) : null}
       </svg>
     </div>
   );

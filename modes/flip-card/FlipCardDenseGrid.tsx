@@ -1,22 +1,23 @@
-// modes/flip-card/FlipCardDenseGrid.tsx — Self-fitting compact/dense flip-card grid with on-card name reveal and clamped in-place popout
+// modes/flip-card/FlipCardDenseGrid.tsx — Self-fitting compact/dense flip-card grid with showcase face, shuffle, and clamped popout
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo } from "react";
-import { FittedTileName } from "@/components";
 import { useElementSize } from "@/hooks";
-import { getSeededArtVariation } from "@/lib/art";
+import type { PickFlowStage } from "@/lib/pick/pick-stage-machine";
 import { computeClampedPopoutRect, type StageRect } from "@/lib/pick/popout-rect";
+import type { ShufflePlan } from "@/lib/pick/shuffle-plan";
 import { computeTileGridLayout } from "@/lib/pick/tile-grid-layout";
 import type { PoolItem } from "@/types";
 import type { FlipCardSlot } from "./flip-card.logic";
 import type { FlipCardPhase } from "./flip-card-pacing";
+import { FlipCardDenseTile } from "./FlipCardDenseTile";
 import { FlipCardPopoutCard } from "./FlipCardPopoutCard";
-import { PokerCardBackSvg } from "./PokerCardBackSvg";
 
 interface FlipCardDenseGridProps {
   cards: FlipCardSlot[];
   round: number;
+  stage: PickFlowStage;
   phase: FlipCardPhase;
   activeSlotId: string | null;
   liftDurationMs: number;
@@ -24,54 +25,15 @@ interface FlipCardDenseGridProps {
   winningItem: PoolItem | null;
   isRecording: boolean;
   prefersReducedMotion: boolean;
+  shufflePlan?: ShufflePlan | null;
   onGridColumnsChange?: (columns: number) => void;
   onSelect: (slotId: string) => void;
-}
-
-function getDenseMotion(
-  isActive: boolean,
-  isFlipped: boolean,
-  phase: FlipCardPhase,
-  liftDurationMs: number,
-  turnDurationMs: number,
-  prefersReducedMotion: boolean
-) {
-  if (!isActive || prefersReducedMotion) {
-    return {
-      animate: { rotateY: isFlipped ? 180 : 0, scale: 1 },
-      transition: prefersReducedMotion ? { duration: 0.01 } : { duration: 0.2 },
-    };
-  }
-  switch (phase) {
-    case "lifting":
-      return {
-        animate: { rotateY: 72, scale: 1.08 },
-        transition: { duration: Math.max(0.18, liftDurationMs / 1000) },
-      };
-    case "edge-pause":
-      return {
-        animate: { rotateY: 90, scale: 1.12 },
-        transition: { duration: 0.2 },
-      };
-    case "turning":
-      return {
-        animate: { rotateY: 180, scale: 1.06 },
-        transition: {
-          duration: Math.max(0.18, turnDurationMs / 1000),
-          ease: [0.08, 0.85, 0.2, 1] as const,
-        },
-      };
-    default:
-      return {
-        animate: { rotateY: isFlipped ? 180 : 0, scale: 1 },
-        transition: { duration: 0.18 },
-      };
-  }
 }
 
 export function FlipCardDenseGrid({
   cards,
   round,
+  stage,
   phase,
   activeSlotId,
   liftDurationMs,
@@ -79,6 +41,7 @@ export function FlipCardDenseGrid({
   winningItem,
   isRecording,
   prefersReducedMotion,
+  shufflePlan,
   onGridColumnsChange,
   onSelect,
 }: FlipCardDenseGridProps) {
@@ -107,7 +70,7 @@ export function FlipCardDenseGrid({
   );
 
   const popout = useMemo(() => {
-    if (phase !== "revealed" || activeIndex < 0 || !winningItem) return null;
+    if (stage !== "revealed" || phase !== "revealed" || activeIndex < 0 || !winningItem) return null;
     const col = activeIndex % layout.columns;
     const row = Math.floor(activeIndex / layout.columns);
     const gridLeft = Math.max(0, (width - layout.totalWidth) / 2);
@@ -124,7 +87,7 @@ export function FlipCardDenseGrid({
       { scale: 1.85, minWidth: 132, minHeight: 158, padding: 10 }
     );
     return { cellRect, popoutRect };
-  }, [activeIndex, height, layout, phase, width, winningItem]);
+  }, [activeIndex, height, layout, phase, stage, width, winningItem]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent p-3">
@@ -148,79 +111,26 @@ export function FlipCardDenseGrid({
         >
           {cards.map((slot) => {
             const isActive = activeSlotId === slot.slotId;
-            const isDimmed = phase !== "ready" && !isActive;
-            const revealed = slot.revealedItem;
-            const tileMotion = getDenseMotion(
-              isActive,
-              slot.isFlipped,
-              phase,
-              liftDurationMs,
-              turnDurationMs,
-              prefersReducedMotion
-            );
+            const isDimmed = stage === "revealed" && phase !== "ready" && !isActive;
+            const shuffleKeyframes = shufflePlan?.plansBySlotId[slot.slotId]?.keyframes;
 
             return (
-              <div
+              <FlipCardDenseTile
                 key={slot.slotId}
-                className="h-full w-full [perspective:800px]"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelect(slot.slotId)}
-                  disabled={phase !== "ready" || isRecording}
-                  aria-pressed={slot.isFlipped}
-                  aria-label={
-                    slot.isFlipped && revealed
-                      ? `Card revealed: ${revealed.label}`
-                      : `Flip card ${slot.slotNumber}`
-                  }
-                  className={`group relative block h-full w-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600 disabled:cursor-default dark:focus-visible:outline-emerald-400 ${
-                    !isActive && slot.isFlipped
-                      ? "opacity-60"
-                      : isDimmed
-                        ? "opacity-40"
-                        : "opacity-100"
-                  } transition-opacity duration-200`}
-                >
-                  <motion.div
-                    initial={false}
-                    animate={tileMotion.animate}
-                    transition={tileMotion.transition}
-                    className="relative h-full w-full [transform-style:preserve-3d]"
-                  >
-                    <div className="absolute inset-0 overflow-hidden rounded-lg [backface-visibility:hidden]">
-                      <PokerCardBackSvg
-                        seedId={slot.slotId}
-                        slotNumber={slot.slotNumber}
-                        palette={getSeededArtVariation(slot.slotId).palette}
-                        patternIndex={0}
-                        detail="simple"
-                      />
-                    </div>
-
-                    <div
-                      className={`absolute inset-0 flex items-center justify-center rounded-lg border-2 ${
-                        isActive
-                          ? "border-amber-300 bg-gradient-to-br from-amber-50 via-white to-amber-100 text-zinc-950 shadow-[0_0_20px_rgba(245,158,11,0.65)] dark:from-zinc-900 dark:via-zinc-950 dark:to-amber-950/45 dark:text-zinc-50"
-                          : "border-zinc-300/80 bg-white/95 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-100"
-                      } [transform:rotateY(180deg)] [backface-visibility:hidden]`}
-                    >
-                      {revealed ? (
-                        <FittedTileName
-                          label={revealed.label}
-                          tileWidth={layout.tileWidth}
-                          tileHeight={layout.tileHeight}
-                          className={
-                            isActive
-                              ? "text-zinc-950 dark:text-zinc-50"
-                              : "text-zinc-800 dark:text-zinc-100"
-                          }
-                        />
-                      ) : null}
-                    </div>
-                  </motion.div>
-                </button>
-              </div>
+                slot={slot}
+                stage={stage}
+                phase={phase}
+                isActive={isActive}
+                isDimmed={isDimmed}
+                tileWidth={layout.tileWidth}
+                tileHeight={layout.tileHeight}
+                liftDurationMs={liftDurationMs}
+                turnDurationMs={turnDurationMs}
+                prefersReducedMotion={prefersReducedMotion}
+                shuffleKeyframes={shuffleKeyframes}
+                onSelect={onSelect}
+                disabled={stage !== "ready" || isRecording}
+              />
             );
           })}
         </motion.div>

@@ -1,4 +1,4 @@
-// modes/gift-box/GiftBoxView.tsx — Gift Box mode view with drama-scaled unboxing pacing and Skip support
+// modes/gift-box/GiftBoxView.tsx — Gift Box mode view with showcase stage, wrap wave, hop shuffle, and Skip
 "use client";
 
 import { RotateCcw } from "lucide-react";
@@ -32,15 +32,18 @@ export function GiftBoxView({
   const {
     boxes,
     round,
+    stage,
     phase,
+    buttonLabel,
     activeSlotId,
     lastResult,
     probabilitiesByItemId,
     tiersByItemId,
     phaseDurations,
     prefersReducedMotion,
+    shufflePlan,
     handleSelectBox,
-    handleResetBoxes,
+    handlePrimaryAction,
     skipOpen,
   } = useGiftBox({
     pool,
@@ -61,6 +64,7 @@ export function GiftBoxView({
     phase === "opening" ||
     phase === "rising" ||
     phase === "beat";
+  const isStageBusy = stage === "flipDown" || stage === "shuffle";
   const { markSkipped } = useModePacingAudio("gift-box", isBusy, {
     skipTickCues: false,
   });
@@ -77,19 +81,19 @@ export function GiftBoxView({
       }
     >
       <ModeTopBarControls
-        onPrimaryAction={handleResetBoxes}
-        primaryDisabled={pool.items.length < 2 || isBusy || isRecording}
-        isRunning={isBusy}
+        onPrimaryAction={handlePrimaryAction}
+        primaryDisabled={pool.items.length < 2 || isBusy || isRecording || isStageBusy}
+        isRunning={isBusy || isStageBusy}
         onSkip={handleSkip}
       >
         <button
           type="button"
-          onClick={handleResetBoxes}
-          disabled={pool.items.length < 2 || isBusy || isRecording}
+          onClick={handlePrimaryAction}
+          disabled={pool.items.length < 2 || isBusy || isRecording || isStageBusy}
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:outline-emerald-400"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{phase === "opened" ? "Reseal boxes" : "Shuffle boxes"}</span>
+          <span>{buttonLabel}</span>
         </button>
       </ModeTopBarControls>
 
@@ -97,6 +101,7 @@ export function GiftBoxView({
         <GiftBoxDenseGrid
           boxes={boxes}
           round={round}
+          stage={stage}
           phase={phase}
           activeSlotId={activeSlotId}
           phaseDurations={phaseDurations}
@@ -105,12 +110,14 @@ export function GiftBoxView({
           lastResult={lastResult}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
+          shufflePlan={shufflePlan}
           onSelect={handleSelectBox}
         />
       ) : (
         <GiftBoxComfortableStage
           boxes={boxes}
           round={round}
+          stage={stage}
           phase={phase}
           activeSlotId={activeSlotId}
           probabilitiesByItemId={probabilitiesByItemId}
@@ -121,6 +128,7 @@ export function GiftBoxView({
           lastResult={lastResult}
           isRecording={isRecording}
           prefersReducedMotion={prefersReducedMotion}
+          shufflePlan={shufflePlan}
           onSelect={handleSelectBox}
         />
       )}
@@ -129,7 +137,7 @@ export function GiftBoxView({
         items={pool.items}
         probabilitiesByItemId={probabilitiesByItemId}
         tiersByItemId={tiersByItemId}
-        isOpened={phase === "opened"}
+        isOpened={stage === "revealed" && phase === "opened"}
         winningItemId={winningItem?.id ?? null}
         densityTier={densityTier}
       />
